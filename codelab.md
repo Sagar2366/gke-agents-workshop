@@ -1,4 +1,4 @@
-summary: Build, ship, observe and operate an AI agent on one GKE Autopilot cluster with three vClusters (dev, test, prod). Terraform, a secure CI pipeline, Argo CD, Kargo, Prometheus, Grafana, OpenTelemetry, KEDA, k6, agentgateway and Gemini Cloud Assist, with every command copy-paste and least privilege at every stage
+summary: Build, ship, observe and operate an AI agent on one GKE Autopilot cluster with three vClusters (dev, test, prod). Terraform, a secure CI pipeline, Argo CD, Kargo, Prometheus, Grafana, OpenTelemetry, agentgateway and Gemini Cloud Assist, with every command copy-paste and least privilege at every stage
 id: shipping-observing-operating-ai-agents-gke
 categories: GKE, Gemini, Observability
 environments: Web
@@ -26,7 +26,7 @@ In this workshop you act as the lead SRE who puts a support-triage agent into pr
 
 ### How long does this take
 
-This is a full end-to-end build, not a quick demo. The step times add up to about 5.5 hours, so plan for that, or split it into two sittings: steps 1 to 9 (platform and delivery), then steps 10 to 21 (observe, scale, secure and operate). You can stop at the end of any step. Come back with `cd ~/gke-agents-workshop && source scripts/env.sh`. The cluster keeps using credits while you wait, so do the clean-up in step 21 when you finish.
+This is a full end-to-end build, not a quick demo. The step times add up to about 5.5 hours, so plan for that, or split it into two sittings: steps 1 to 9 (platform and delivery), then steps 10 to 19 (observe, scale, secure and operate). You can stop at the end of any step. Come back with `cd ~/gke-agents-workshop && source scripts/env.sh`. The cluster keeps using credits while you wait, so do the clean-up in step 19 when you finish.
 
 ### What you build
 
@@ -37,7 +37,7 @@ There is **one** GKE Autopilot cluster. Dev, test and prod are three **vClusters
 Why this design: credits are limited. Three real clusters means three control planes, three copies of Argo CD, Prometheus and Grafana, and three sets of nodes. One cluster with three vClusters means one copy of the tools and only the nodes your pods really use. Resource quotas on each vCluster act as a hard cost cap, and you can pause a vCluster you are not using.
 
 Negative
-: A vCluster is **not** a hard security boundary. All three environments share the same nodes and the same Google Cloud project. For a real production system, use a separate cluster, or a separate project, for prod. Step 20 says exactly what the vCluster does and does not protect.
+: A vCluster is **not** a hard security boundary. All three environments share the same nodes and the same Google Cloud project. For a real production system, use a separate cluster, or a separate project, for prod. Step 18 says exactly what the vCluster does and does not protect.
 
 ### The tool map: what each tool is for
 
@@ -54,8 +54,6 @@ Every tool in this workshop has one job. If you cannot say what a tool does and 
 | Managed Prometheus | Metrics without running a database | Scrapes the agent and stores metrics in Cloud Monitoring | Google Cloud |
 | Grafana | A dashboard people can read | Draws the four panels you look at first in an incident | Host cluster |
 | OpenTelemetry | One standard for traces | Shows where the time went inside one request | In the agent |
-| KEDA | Scale on the right signal | Scales the agent on requests in flight, not CPU | Dev vCluster |
-| k6 | Repeatable load | Sends steady traffic so the dashboards have something to show | Dev vCluster |
 | agentgateway | One door to the model | Holds the model credentials, limits tokens, blocks bad prompts | Host cluster |
 | Gemini Cloud Assist | The incident responder | Finds the root cause from the alert, writes the fix, and you approve it | Google Cloud console |
 
@@ -72,7 +70,7 @@ Even with AI helping at every stage, you still plan, code, build, test, deploy a
 - How to run dev, test and prod as vClusters, delivered by Argo CD and Kargo
 - How to give each environment its own keyless identity with the minimum permissions
 - How to see the agent with logs, metrics, traces, Grafana and alerts
-- How to scale it with an HPA and KEDA, and test it with k6
+- How to scale it with an HPA, and watch it under real traffic
 - How to put agentgateway in front of the model, with a token budget and a prompt guard
 - How to let Gemini Cloud Assist run Detect, Diagnose, Remediate and Prevent on a real failure
 
@@ -84,7 +82,7 @@ Even with AI helping at every stage, you still plan, code, build, test, deploy a
 - A browser. You use Cloud Shell, so nothing is installed on your laptop. You can also run everything from a Mac or Linux laptop: step 3 lists what to install
 
 Negative
-: This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 21.
+: This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 19.
 
 Negative
 : Tools like Kargo and agentgateway change quickly. The versions in this codelab are pinned on purpose. Do not change them in the middle of the workshop.
@@ -98,9 +96,7 @@ Negative
 | Argo CD | v3.6.4 |
 | Kargo | 1.12.8 |
 | cert-manager | v1.21.3 |
-| KEDA | 2.21.1 |
 | Grafana chart (grafana-community) | 14.7.1 |
-| k6 | 2.4.0 |
 | Gateway API | built into GKE (v1.6.0 on GKE 1.36) |
 | agentgateway | v1.8.1 |
 | Model | gemini-3.8-flash |
@@ -225,7 +221,7 @@ gcloud services enable aiplatform.googleapis.com
 
 ### Turn on Gemini Cloud Assist
 
-Gemini Cloud Assist runs the incident in steps 17 to 19: it detects from the alert, finds the root cause, fixes it and helps you prevent it. Switch it on now so it is ready.
+Gemini Cloud Assist runs the incident in steps 15 to 17: it detects from the alert, finds the root cause, fixes it and helps you prevent it. Switch it on now so it is ready.
 
 **Run:**
 
@@ -241,7 +237,7 @@ done
 ```
 
 Positive
-: Cloud Assist acts with your own permissions, not more. That is why the roles above are the only extra ones it needs. Creating investigations needs Premium Support or access from your Google account team (Google rule since April 10, 2026). Step 17 shows how to check, and what to do if you do not have it.
+: Cloud Assist acts with your own permissions, not more. That is why the roles above are the only extra ones it needs. Creating investigations needs Premium Support or access from your Google account team (Google rule since April 10, 2026). Step 15 shows how to check, and what to do if you do not have it.
 
 **If something goes wrong**
 
@@ -536,7 +532,7 @@ The agent calls Gemini. It must prove who it is, and you must control what it ma
 | CI builder | GitHub Actions | Push images | `artifactregistry.writer` on one repository |
 | Kargo | host namespace `kargo` | Read images | `artifactregistry.reader` on one repository |
 
-Nobody has `Editor`, `Owner` or a JSON key. Each environment has its own identity, so you can remove dev's access without touching prod, and you will do exactly that in step 18.
+Nobody has `Editor`, `Owner` or a JSON key. Each environment has its own identity, so you can remove dev's access without touching prod, and you will do exactly that in step 16.
 
 ### How the bindings work
 
@@ -560,7 +556,7 @@ gcloud projects get-iam-policy ${PROJECT_ID} \
 You should see rows for `vcluster-dev`, `vcluster-test`, `vcluster-prod`, `monitoring/sa/gmp-frontend` and `agentgateway-system/sa/agentgateway-proxy`.
 
 Negative
-: The gateway ServiceAccount name `agentgateway-proxy` is the name this version of agentgateway gives its proxy. You check it in step 16 with `kubectl -n agentgateway-system get sa`. If the name differs, edit `scripts/40-identity.sh` and run it again.
+: The gateway ServiceAccount name `agentgateway-proxy` is the name this version of agentgateway gives its proxy. You check it in step 14 with `kubectl -n agentgateway-system get sa`. If the name differs, edit `scripts/40-identity.sh` and run it again.
 
 **If something goes wrong**
 
@@ -671,7 +667,7 @@ Negative
 
 ### 8.4 The Prometheus query frontend
 
-You already installed this in step 5. Managed Prometheus (Google Managed Service for Prometheus) is already on, because Autopilot turns it on. It scrapes pods you select and stores the metrics in Cloud Monitoring, so you run no Prometheus server and no disk. The **frontend** is a small proxy that lets Grafana and KEDA talk to it using the normal Prometheus API.
+You already installed this in step 5. Managed Prometheus (Google Managed Service for Prometheus) is already on, because Autopilot turns it on. It scrapes pods you select and stores the metrics in Cloud Monitoring, so you run no Prometheus server and no disk. The **frontend** is a small proxy that lets Grafana talk to it using the normal Prometheus API.
 
 ### 8.5 Grafana
 
@@ -920,7 +916,7 @@ If a screen does not respond, this script does 9.1 to 9.5 with a check after eac
 | `.rendered/...: no such file or directory` | 9.2 was skipped, or you are in another folder | Run `./scripts/30-render-gitops.sh` from the repo root |
 | Promotion fails at `argocd-update` | The Application is missing or has no annotation | `kubectl -n argocd get applications` and repeat 9.4 |
 | `ImagePullBackOff` in a vCluster | The node identity cannot read the registry | `gcloud artifacts repositories get-iam-policy agents --location=${REGION}` should list the `gke-nodes` service account as reader |
-| Application shows `OutOfSync` for replicas | Replicas are owned by HPA/KEDA | The ApplicationSet already ignores replicas. Click Refresh |
+| Application shows `OutOfSync` for replicas | Replicas are owned by the HPA | The ApplicationSet already ignores replicas. Click Refresh |
 
 ## 10. Autoscaling with an HPA
 Duration: 0:08:00
@@ -938,7 +934,7 @@ vc dev kubectl -n agents get hpa
 
 **Verify:** the HPA shows `cpu: <some number>%/60%`, with 1 minimum and 4 maximum replicas. If the number shows `<unknown>`, wait one minute.
 
-An agent spends most of its time **waiting** for the model, not using CPU. So CPU is a poor signal for an agent. In step 13 you replace this HPA with a KEDA ScaledObject that scales on the number of requests in flight. Keep this one for now, it is the baseline you compare against.
+An agent spends most of its time **waiting** for the model, not using CPU. So CPU is a poor signal for an agent. A better signal is the number of requests being answered right now (`agent_inflight_requests`, which you see in step 11). Event-driven autoscalers can scale on such a metric; for this workshop the CPU HPA is enough.
 
 Positive
 : Look in **Argo CD > triage-agent-dev**: the HPA is **not** in the tree. You created it by hand, not from Git, so Argo CD does not know it. Notice the difference: everything Argo CD shows has a commit behind it, the HPA does not. (In a real team it would live in Git too.)
@@ -1077,107 +1073,7 @@ You can also jump here from a log line: in Logs Explorer, click a `request ok` l
 
 **Backup (command line):** `./scripts/run-steps.sh 12` does this step with a check after each part.
 
-## 13. Scale on the right signal with KEDA
-Duration: 0:15:00
-
-Negative
-: **Optional step.** If you are short on time, skip it: the CPU autoscaler from step 10 stays in place, and steps 14 to 21 work the same. Come back to it later to see the difference between scaling on CPU and scaling on real load.
-
-Stage: **Operate**
-
-**Why:** CPU is a weak signal for an agent, because it mostly waits for the model. The number of requests being handled right now (`agent_inflight_requests`) is the signal that matches the real load.
-
-**What:** KEDA (Kubernetes Event-driven Autoscaling) reads a query from Prometheus and drives an HPA for you. We install it **inside the dev vCluster**, not on the host, so the other environments are not touched. It reaches the Prometheus frontend through a service that the vCluster copies in from the host (`frontend.default.svc`, set up in `vcluster/common.yaml`).
-
-**How:**
-
-```
-vc dev helm repo add kedacore https://kedacore.github.io/charts
-vc dev helm repo update
-vc dev helm upgrade -i keda kedacore/keda --version 2.21.1 \
-    --namespace keda --create-namespace --wait --timeout 10m
-```
-
-KEDA owns the HPA it creates, so delete the CPU HPA first, then apply the ScaledObject:
-
-```
-vc dev kubectl -n agents delete hpa triage-agent
-vc dev kubectl apply -f k8s/40-keda-scaledobject.yaml
-vc dev kubectl -n agents get scaledobject,hpa
-```
-
-**Verify:** the ScaledObject shows `READY True`, and a new HPA named `keda-hpa-triage-agent` exists. If `READY` is `False`, run `vc dev kubectl -n agents describe scaledobject triage-agent` and read the message.
-
-Least privilege note: KEDA has no cloud identity at all. It talks only to the in-cluster frontend, which has `monitoring.viewer`.
-
-We prove it works in the next step with load.
-
-**If something goes wrong**
-
-| What you see | Why | Fix |
-|---|---|---|
-| `vc dev helm` fails with `Kubernetes cluster unreachable` | The vCluster is paused or the connection is stale | `vcluster resume dev --namespace vcluster-dev` and retry |
-| ScaledObject `READY False`: `connection refused` to the frontend | The service copy is missing | `vc dev kubectl get svc frontend -n default`. If it is missing, check `networking.replicateServices` in `vcluster/common.yaml` and run `./scripts/35-vclusters.sh` |
-| ScaledObject `READY False`: `no data` or empty result | The query returns nothing before any traffic | Ask the agent a question (step 9.5). It works once the metric exists |
-| `no matches for kind ScaledObject` | KEDA CRDs are not ready | Wait 30 seconds and repeat |
-| `external.metrics.k8s.io` not available | The KEDA metrics API is not registered inside this vCluster | `vc dev kubectl get apiservice v1beta1.external.metrics.k8s.io`. Restart the KEDA operator: `vc dev kubectl -n keda rollout restart deploy` |
-
-**Backup (command line):** `./scripts/run-steps.sh 13` does this step with a check after each part.
-
-## 14. Load with k6
-Duration: 0:12:00
-
-Stage: **Operate**
-
-**Why:** dashboards and autoscalers mean nothing without traffic. We use [Grafana k6](https://k6.io/), an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and **thresholds**: the test fails if more than 5 percent of requests fail or if the p95 time is over 20 seconds (a model call is slow: a typical answer takes 3 to 6 seconds, and the slowest 5% under load can take 15 or more).
-
-**What:** k6 runs as a Kubernetes Job inside the dev vCluster. So the traffic is real, in-cluster traffic that hits the Service, the same path any client uses. The Job runs as non-root with no ServiceAccount token.
-
-**How:**
-
-```
-vc dev kubectl -n agents create configmap k6-script --from-file=loadtest/script.js
-vc dev kubectl create -f loadtest/k6-job.yaml
-```
-
-The default is 5 virtual users for about 4 minutes.
-
-**Watch it in the UIs (show this):**
-
-- **Argo CD > triage-agent-dev**: when KEDA adds replicas, new **Pod** boxes appear in the tree under the ReplicaSet, and disappear again after the test.
-- **Prometheus** (9090): `sum(agent_inflight_requests{namespace="vcluster-dev"})` on the **Graph** tab: this is the exact number KEDA scales on.
-
-Or watch from a terminal tab:
-
-```
-cd ~/gke-agents-workshop && source scripts/env.sh
-vc dev kubectl -n agents get hpa,pods -w
-```
-
-**Verify:** the number of replicas goes from 1 up to 2 to 4 while k6 runs, and goes back down a couple of minutes after it ends. Read the result:
-
-```
-vc dev kubectl -n agents logs job/$(vc dev kubectl -n agents get jobs -o jsonpath='{.items[-1:].metadata.name}')  | tail -25
-```
-
-Look for `http_req_failed` and `http_req_duration` and the line `thresholds ... passed`.
-
-Positive
-: To try a heavier test, copy `loadtest/k6-job.yaml`, change `VUS` to `10`, and create it again. Keep it small. Every request is a paid model call, and the quota on this vCluster (4 CPU) is your upper limit.
-
-**If something goes wrong**
-
-| What you see | Why | Fix |
-|---|---|---|
-| `configmap ... already exists` | You ran it before | `vc dev kubectl -n agents delete configmap k6-script` and run it again |
-| Job pod `ImagePullBackOff` | Network blocked to Docker Hub | Retry. Nodes pull through Cloud NAT |
-| `exceeded quota` | The vCluster quota is full | `vc dev kubectl -n agents get pods` and delete old jobs: `vc dev kubectl -n agents delete job --all` |
-| All requests fail with 502 | The model call fails | Look at the agent logs. Check step 7 and step 3's model check |
-| No scale up | KEDA is not ready or threshold is high | `vc dev kubectl -n agents describe scaledobject triage-agent`. Use `VUS=10` |
-
-**Backup (command line):** `./scripts/run-steps.sh 14` does this step with a check after each part.
-
-## 15. Dashboards and alerts
+## 13. Dashboards and alerts
 Duration: 0:20:00
 
 Stage: **Operate**
@@ -1208,9 +1104,9 @@ Log in as `admin` with the password that `./scripts/open-uis.sh` printed.
 | Requests by status | `sum(rate(agent_requests_total{namespace="vcluster-dev"}[2m])) by (status)` | Is it working, and are errors rising |
 | p95 latency | `histogram_quantile(0.95, sum(rate(agent_request_seconds_bucket{namespace="vcluster-dev"}[2m])) by (le))` | Are users waiting |
 | Tokens per second | `sum(rate(agent_tokens_total{namespace="vcluster-dev"}[2m])) by (kind)` | What it costs |
-| In flight | `sum(agent_inflight_requests{namespace="vcluster-dev"})` | Load, and the signal KEDA uses |
+| In flight | `sum(agent_inflight_requests{namespace="vcluster-dev"})` | Load: how many questions are being answered right now |
 
-3. Start a new k6 run (step 14) and watch the panels move.
+3. Send some traffic and watch the panels move. In a terminal tab run `./scripts/traffic.sh 120`: it asks the agent a question every two seconds for two minutes.
 
 Change `vcluster-dev` to `vcluster-prod` to see prod. One Grafana serves every environment.
 
@@ -1219,7 +1115,7 @@ Change `vcluster-dev` to `vcluster-prod` to see prod. One Grafana serves every e
 An alert should say what is **wrong for users**, not just that something changed. We create two:
 
 - **Error ratio above 5 percent for 2 minutes** (a metric alert, from Prometheus)
-- **PermissionDenied in logs** (a log alert, which catches the exact failure you cause in step 18)
+- **PermissionDenied in logs** (a log alert, which catches the exact failure you cause in step 16)
 
 **Run:**
 
@@ -1233,7 +1129,7 @@ If `gcloud alpha` asks to install components, answer `Y`.
 
 **Verify:** both policies are listed with `enabled True`.
 
-**See them in the console:** open [Monitoring > Alerting](https://console.cloud.google.com/monitoring/alerting). Under **Policies** you see both. Click **triage-agent: PermissionDenied in logs** to read what it watches. In step 18 an incident opens here by itself.
+**See them in the console:** open [Monitoring > Alerting](https://console.cloud.google.com/monitoring/alerting). Under **Policies** you see both. Click **triage-agent: PermissionDenied in logs** to read what it watches. In step 16 an incident opens here by itself.
 
 Positive
 : These policies have no notification channel, so they show on the console but do not email you. In a real team, add a channel (email, Slack, PagerDuty) in **Monitoring > Alerting > Edit notification channels**.
@@ -1242,14 +1138,14 @@ Positive
 
 | What you see | Why | Fix |
 |---|---|---|
-| Grafana shows `No data` | The data source URL or no traffic | **Connections > Data sources > Managed Prometheus > Save and test**. Run k6 |
+| Grafana shows `No data` | The data source URL or no traffic | **Connections > Data sources > Managed Prometheus > Save and test**. Then send traffic: `./scripts/traffic.sh 120` |
 | Grafana pod `CrashLoopBackOff` | The Secret is missing | Redo 8.5 and check `kubectl -n monitoring get secret grafana-admin` |
 | `gcloud alpha` command not found | Cloud Shell uses a minimal image | `gcloud components install alpha` |
 | `Policy ... already exists` | You ran it twice | Fine. Check `gcloud alpha monitoring policies list` |
 
-**Backup (command line):** `./scripts/run-steps.sh 15` does this step with a check after each part.
+**Backup (command line):** `./scripts/run-steps.sh 13` does this step with a check after each part.
 
-## 16. One door to the model: agentgateway
+## 14. One door to the model: agentgateway
 Duration: 0:25:00
 
 Stage: **Secure**
@@ -1262,7 +1158,7 @@ Stage: **Secure**
 
 **How:** four parts. First the Gateway API definitions, then agentgateway, then the gateway itself, then the rules.
 
-### 16.1 Install Gateway API and agentgateway
+### 14.1 Install Gateway API and agentgateway
 
 ```
 kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}'; echo
@@ -1277,7 +1173,7 @@ The first command only **checks** the Gateway API: GKE already includes it and k
 
 **Verify:** the agentgateway controller pod is `Running`.
 
-### 16.2 Create the gateway and the model route
+### 14.2 Create the gateway and the model route
 
 ```
 kubectl apply -f gateway/10-gateway.yaml
@@ -1296,7 +1192,7 @@ The gateway is **internal**: it has no public address. Only things inside the VP
 Negative
 : Step 7 bound `aiplatform.user` to a ServiceAccount named `agentgateway-proxy`. If `get sa` shows a different name for the proxy, rerun the binding with the right name: edit `scripts/40-identity.sh` and run `./scripts/40-identity.sh`. Also the Deployment name used below must match what `get pods` shows.
 
-### 16.3 Test it from inside the cluster
+### 14.3 Test it from inside the cluster
 
 The gateway has a card-number rule. First a normal question, then one with a fake card number.
 
@@ -1312,7 +1208,7 @@ The gateway has a card-number rule. First a normal question, then one with a fak
 
 **Verify:** the reply is `Rejected: do not send card numbers to the model`.
 
-### 16.4 Point the dev agent at the gateway
+### 14.4 Point the dev agent at the gateway
 
 The agent switches to the gateway when the environment variable `GATEWAY_URL` is set. We set it by hand in dev only. Argo CD is told to ignore this one variable, so it does not undo it.
 
@@ -1330,7 +1226,7 @@ Ask a question and check again that there is an `answer`:
 
 In **Argo CD > triage-agent-dev** the app stays **Synced**, even though you changed the Deployment by hand: the ApplicationSet tells Argo CD to ignore this one variable. Everything else it would put back.
 
-**Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 18):
+**Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 16):
 
 ```
 ./scripts/20-break.sh
@@ -1340,7 +1236,7 @@ sleep 90
 ```
 
 Negative
-: This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 18, because step 18 expects a clean break. For step 18 you remove the gateway setting again, see there.
+: This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 16, because step 16 expects a clean break. For step 16 you remove the gateway setting again, see there.
 
 **If something goes wrong**
 
@@ -1350,18 +1246,18 @@ Negative
 | `Apply failed with 3 conflicts ... kube-addon-manager` | You tried to install the Gateway API, but GKE already manages it | Nothing to fix: skip that install, GKE's copy is used |
 | `helm ... failed to fetch` for `cr.agentgateway.dev` | Registry unreachable or wrong version | `helm show chart oci://cr.agentgateway.dev/charts/agentgateway --version v1.8.1` to test |
 | Gateway not programmed | Controller not ready | `kubectl -n agentgateway-system logs deploy/agentgateway` and wait |
-| `403 ... aiplatform` from the gateway | The proxy ServiceAccount has no role | Fix the name and run `./scripts/40-identity.sh` (see the note in 16.2) |
+| `403 ... aiplatform` from the gateway | The proxy ServiceAccount has no role | Fix the name and run `./scripts/40-identity.sh` (see the note in 14.2) |
 | `Could not resolve host agentgateway-proxy.default.svc` | The service copy into the vCluster is missing | `vc dev kubectl get svc -n default`. Check `replicateServices` and run `./scripts/35-vclusters.sh` |
 | Gateway has no IP | Internal load balancer not yet ready | Wait two minutes. `kubectl -n agentgateway-system get svc` |
 
-**Backup (command line):** `./scripts/run-steps.sh 16` does this step with a check after each part.
+**Backup (command line):** `./scripts/run-steps.sh 14` does this step with a check after each part.
 
-## 17. Gemini Cloud Assist
+## 15. Gemini Cloud Assist
 Duration: 0:10:00
 
 Stage: **Operate**
 
-**Why:** in steps 18 and 19 Gemini Cloud Assist runs the incident for you. It starts from the alert, reads the logs, metrics and configuration, tells you the root cause, writes the fix and runs it after you approve. You do not read logs by hand and you do not type the fix. This step gets it ready and shows you what normal looks like.
+**Why:** in steps 16 and 17 Gemini Cloud Assist runs the incident for you. It starts from the alert, reads the logs, metrics and configuration, tells you the root cause, writes the fix and runs it after you approve. You do not read logs by hand and you do not type the fix. This step gets it ready and shows you what normal looks like.
 
 **What:** Gemini Cloud Assist is a Google Cloud service in the console. It has two parts you use:
 
@@ -1376,13 +1272,13 @@ Stage: **Operate**
 2. Ask two questions now, while everything is healthy, so you know what normal looks like:
    - *What GKE clusters do I have in this project and are they healthy?*
    - *Show me the error rate for the workload triage-agent in the last hour.*
-3. Check that you can create investigations. Open [the Investigations page](https://console.cloud.google.com/troubleshooting/investigations/list) and click **Create**. If the form opens, you have access. Close it, you create the real one in step 18.
+3. Check that you can create investigations. Open [the Investigations page](https://console.cloud.google.com/troubleshooting/investigations/list) and click **Create**. If the form opens, you have access. Close it, you create the real one in step 16.
 
 Negative
-: Google changed the rule on April 10, 2026. Creating and running investigations is only for projects with a Premium Support contract, or where your account team gave you access. If **Create** is blocked, use Path B in steps 18 and 19. It uses only the chat panel, which all users have.
+: Google changed the rule on April 10, 2026. Creating and running investigations is only for projects with a Premium Support contract, or where your account team gave you access. If **Create** is blocked, use Path B in steps 16 and 17. It uses only the chat panel, which all users have.
 
 Negative
-: Cloud Assist reads your logs and resource data. Do not use it in a project that has real customer data unless your policy allows it. Its answers can differ between runs. Read what it says, and check it, before you run anything. Step 18 shows the check.
+: Cloud Assist reads your logs and resource data. Do not use it in a project that has real customer data unless your policy allows it. Its answers can differ between runs. Read what it says, and check it, before you run anything. Step 16 shows the check.
 
 **Verify:** the chat panel answers both questions, and the Investigations page opens.
 
@@ -1391,13 +1287,13 @@ Negative
 | What you see | Why | Fix |
 |---|---|---|
 | No Cloud Assist button | API or role missing | Run the step 3 block again, then reload the console |
-| **Create** on the Investigations page is blocked, or says you have no access | No Premium Support and no account-team access | Use Path B (chat panel) in steps 18 and 19 |
+| **Create** on the Investigations page is blocked, or says you have no access | No Premium Support and no account-team access | Use Path B (chat panel) in steps 16 and 17 |
 | Permission error on **Create** | Missing role | `roles/geminicloudassist.investigationCreator`, step 3 |
 | Not available in your organization | Admin policy | Use a personal project |
 
-**Backup (command line):** `./scripts/run-steps.sh 17` does this step with a check after each part. It pauses at each console step and checks the result.
+**Backup (command line):** `./scripts/run-steps.sh 15` does this step with a check after each part. It pauses at each console step and checks the result.
 
-## 18. Break it: Detect and Diagnose
+## 16. Break it: Detect and Diagnose
 Duration: 0:20:00
 
 Stage: **Operate**
@@ -1406,21 +1302,25 @@ Stage: **Operate**
 
 Now a real incident. You will cause it. Then Gemini Cloud Assist does the work: **Detect, Diagnose, Remediate, Prevent**. You are the approver. The failure is a classic one: the identity lost a permission.
 
-There are two paths. Use **Path A** if step 17 let you create an investigation. Use **Path B** if it did not. Both end in the same fix.
+There are two paths. Use **Path A** if step 15 let you create an investigation. Use **Path B** if it did not. Both end in the same fix.
 
 ### Set up
 
-For this exercise, the dev agent should call the model directly with its own identity. Remove the gateway variable you set in 16.4 and start steady traffic:
+For this exercise, the dev agent should call the model directly with its own identity. Remove the gateway variable you set in 14.4:
 
 ```
 vc dev kubectl -n agents set env deployment/triage-agent GATEWAY_URL-
 vc dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s
-vc dev kubectl delete job --all -n agents
-sed 's/value: "3m"/value: "15m"/' loadtest/k6-job.yaml > /tmp/k6-15m.yaml   # 15 minutes of traffic for the incident
-vc dev kubectl create -f /tmp/k6-15m.yaml
 ```
 
-Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard **Triage agent** (step 15) next to this page: **Requests by status** shows only `ok`.
+Start steady traffic in a **separate terminal tab** and leave it running: one question every two seconds for 15 minutes. Each line shows `ok` or the HTTP error, so you see the moment it breaks.
+
+```
+cd ~/gke-agents-workshop && source scripts/env.sh
+./scripts/traffic.sh 900
+```
+
+Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard **Triage agent** (step 13) next to this page: **Requests by status** shows only `ok`.
 
 ### Break it
 
@@ -1483,9 +1383,9 @@ An empty result confirms Cloud Assist is right. The permission is gone.
 | The investigation names another cause | Results can differ between runs, or the time range is wrong | Click **Edit**, set the start time to when you ran `20-break.sh`, and run it again |
 | Prod also fails | Something else is wrong | `vc prod kubectl -n agents get pods` and check that prod's binding in step 7 is untouched |
 
-**Backup (command line):** `./scripts/run-steps.sh 18` does this step with a check after each part. It pauses at each console step and checks the result.
+**Backup (command line):** `./scripts/run-steps.sh 16` does this step with a check after each part. It pauses at each console step and checks the result.
 
-## 19. Remediate and Prevent
+## 17. Remediate and Prevent
 Duration: 0:12:00
 
 Stage: **Operate**
@@ -1544,9 +1444,9 @@ Positive
 
 Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.
 
-**Backup (command line):** `./scripts/run-steps.sh 19` does this step with a check after each part. It pauses at each console step and checks the result.
+**Backup (command line):** `./scripts/run-steps.sh 17` does this step with a check after each part. It pauses at each console step and checks the result.
 
-## 20. Security review
+## 18. Security review
 Duration: 0:20:00
 
 Stage: **Secure**
@@ -1557,7 +1457,7 @@ Read this step as the reviewer who has to say yes or no. The question for each p
 
 | From | To | How it is protected |
 |---|---|---|
-| User or k6 | Agent Service | Inside the vCluster. A NetworkPolicy allows the same namespace only |
+| User | Agent Service | Inside the vCluster. A NetworkPolicy allows the same namespace only |
 | Agent | Gemini (or the gateway) | Workload Identity, no key. TLS. Per-environment identity |
 | Agent | Cloud Trace | Workload Identity, `cloudtrace.agent` only |
 | Prometheus | Agent | Scrape from the managed collector. Host policy allows `gke-gmp-system` (Autopilot) |
@@ -1612,9 +1512,20 @@ gcloud projects get-iam-policy ${PROJECT_ID} --flatten="bindings[].members" \
 
 **Verify:** the last command lists only people, no service account, with Owner or Editor.
 
-**Backup (command line):** `./scripts/run-steps.sh 20` does this step with a check after each part.
+Negative
+: **You will probably find one.** `PROJECT_NUMBER-compute@developer.gserviceaccount.com` with `roles/editor` is the **Compute Engine default service account**. Google Cloud grants it Editor on the whole project automatically when the Compute Engine API is turned on. Nothing in this workshop uses it: the nodes run as `gke-nodes`, CI as `ci-builder`, the agents as their own principals. Anything that did run as it could change almost anything in the project. This is the kind of default a review exists to catch. Remove it:
 
-## 21. Clean up
+```
+gcloud projects remove-iam-policy-binding ${PROJECT_ID} \
+    --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+    --role=roles/editor --condition=None
+```
+
+In an organization, the policy `iam.automaticIamGrantsForDefaultServiceAccounts` stops this grant for every new project.
+
+**Backup (command line):** `./scripts/run-steps.sh 18` does this step with a check after each part.
+
+## 19. Clean up
 Duration: 0:10:00
 
 Stage: **Operate**
@@ -1660,7 +1571,7 @@ Negative
 | Terraform says `deletion_protection` | Protection is on | It is off in this code. Check `infra/main.tf` for `deletion_protection = false` |
 | The script cannot reach the cluster | Credentials expired | Run `$(cd infra && terraform output -raw get_credentials)` and try again |
 
-## 22. Congratulations
+## 20. Congratulations
 Duration: 0:03:00
 
 You took an agent from a Dockerfile to production, and ran it like an SRE.
@@ -1673,7 +1584,7 @@ You took an agent from a Dockerfile to production, and ran it like an SRE.
 - Argo CD and Kargo to move one image from dev to test to prod, with a person at prod
 - Keyless, per-environment identities with the minimum permissions
 - Logs, metrics, traces, a dashboard and alerts
-- An HPA, KEDA and k6 for scaling you can prove
+- An HPA that scales the agent
 - A gateway that holds the model identity and the rules
 - A real incident, from detect to prevent
 
@@ -1702,8 +1613,6 @@ Keep this. Use it for the next agent you put into production.
 
 **Operate**
 
-- Scale on requests in flight, not only CPU
-- You have run a load test, and you know where it breaks
 - You have practised Detect, Diagnose, Remediate and Prevent on a safe failure
 - AI suggestions from Cloud Assist are checked with a command, and the role in every fix is read, before you act
 - You know how to pause or destroy the environment, and who does it
@@ -1715,7 +1624,7 @@ Keep this. Use it for the next agent you put into production.
 - [vCluster documentation](https://www.vcluster.com/docs)
 - [Argo CD](https://argo-cd.readthedocs.io/) and [Kargo](https://docs.kargo.io/)
 - [Google Managed Service for Prometheus](https://cloud.google.com/stackdriver/docs/managed-prometheus)
-- [KEDA](https://keda.sh/docs/), [Grafana k6](https://grafana.com/docs/k6/latest/), [OpenTelemetry](https://opentelemetry.io/docs/)
+- [OpenTelemetry](https://opentelemetry.io/docs/)
 - [agentgateway](https://agentgateway.dev/docs/)
 - [Gemini Cloud Assist](https://cloud.google.com/cloud-assist/overview), [investigations](https://cloud.google.com/cloud-assist/investigations) and [IAM requirements](https://cloud.google.com/cloud-assist/iam-requirements)
 - [OpenTofu](https://opentofu.org/docs/)

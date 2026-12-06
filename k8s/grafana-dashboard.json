@@ -129,7 +129,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Requests in flight (the signal KEDA scales on)",
+      "title": "Requests in flight (questions being answered right now)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

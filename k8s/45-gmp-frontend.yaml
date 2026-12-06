@@ -1,4 +1,4 @@
-# Applied on the HOST. Lets tools that speak the Prometheus HTTP API (KEDA, Grafana) query Managed Prometheus.
+# Applied on the HOST. Lets tools that speak the Prometheus HTTP API (Grafana, the Prometheus UI) query Managed Prometheus.
 # Replace PROJECT_ID before applying (the codelab does it with sed). Least privilege: its identity only gets roles/monitoring.viewer.
 apiVersion: v1
 kind: Namespace

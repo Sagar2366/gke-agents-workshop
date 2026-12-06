@@ -3,7 +3,7 @@
 A hands-on codelab for **Cloud Community Day Pune**. You take a small AI agent from a Dockerfile to production on Google Kubernetes Engine, watch it, break it on purpose, and then let Gemini Cloud Assist help you find and fix the cause.
 
 ![Level](https://img.shields.io/badge/level-intermediate-blue)
-![Steps](https://img.shields.io/badge/steps-22-informational)
+![Steps](https://img.shields.io/badge/steps-20-informational)
 ![Platform](https://img.shields.io/badge/GKE-Autopilot%20private-4285F4)
 ![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20OpenTofu-7B42BC)
 ![Security](https://img.shields.io/badge/security-least%20privilege-success)
@@ -124,7 +124,7 @@ All model calls go through **agentgateway**, so token limits and prompt guards l
 
 ## What you can see
 
-Logs, metrics (Managed Prometheus and Grafana), traces (OpenTelemetry) and alerts. KEDA scales on a real signal, and k6 creates the load.
+Logs, metrics (Managed Prometheus and Grafana), traces (OpenTelemetry) and alerts. `scripts/traffic.sh` sends steady questions so the dashboards and alerts have something to show.
 
 ![Observe](diagrams/observe.svg)
 
@@ -173,28 +173,27 @@ All versions are pinned so the lab behaves the same on every run.
 | GitOps | Argo CD | v3.6.4 |
 | Progressive delivery | Kargo | 1.12.8 |
 | Certificates | cert-manager | v1.21.3 |
-| Autoscaling | HPA and KEDA | KEDA 2.21.1 |
+| Autoscaling | HPA | built in |
 | Dashboards | Grafana (community Helm chart) | 14.7.1 (Grafana 13.3) |
-| Load test | k6 | 2.4.0 |
 | Gateway | Gateway API (built into GKE) and agentgateway | GKE-managed and v1.8.1 |
 | Model | Gemini on Vertex AI | `gemini-3.8-flash` |
 | AI-assisted ops | Gemini Cloud Assist | investigations and chat |
 
 ---
 
-## The 22 steps
+## The 20 steps
 
 | Part | Steps |
 |---|---|
 | Set up | 1 Introduction, 2 Project setup, 3 Cloud Shell, the code and the model |
 | Platform | 4 Terraform, 5 vClusters, 6 Secure pipeline, 7 Identity, 8 Install platform tools |
 | Deliver | 9 Git, Argo CD and Kargo, 10 HPA |
-| Observe and scale | 11 Logs and metrics, 12 Traces, 13 KEDA, 14 k6, 15 Dashboards and alerts |
-| AI platform | 16 agentgateway |
-| Operate | 17 Gemini Cloud Assist, 18 Break it: Detect and Diagnose, 19 Remediate and Prevent |
-| Wrap up | 20 Security review, 21 Clean up, 22 Congratulations |
+| Observe | 11 Logs and metrics, 12 Traces, 13 Dashboards and alerts |
+| AI platform | 14 agentgateway |
+| Operate | 15 Gemini Cloud Assist, 16 Break it: Detect and Diagnose, 17 Remediate and Prevent |
+| Wrap up | 18 Security review, 19 Clean up, 20 Congratulations |
 
-**Time.** The step times add up to about **5.5 hours (329 minutes)** for one person. You can split it in two sittings: steps 1 to 9, then steps 10 to 21.
+**Time.** The step times add up to about **5 hours (302 minutes)** for one person. You can split it in two sittings: steps 1 to 9, then steps 10 to 19.
 
 ---
 
@@ -219,7 +218,7 @@ Cloud Shell can restart. Run `cd ~/gke-agents-workshop && source scripts/env.sh`
 
 ## Cost and clean up
 
-The lab is built to be cheap: one Autopilot cluster, small requests, no GPUs, and a cleanup step. Always finish with step 21, the clean-up.
+The lab is built to be cheap: one Autopilot cluster, small requests, no GPUs, and a cleanup step. Always finish with step 19, the clean-up.
 
 ```bash
 ./scripts/99-cleanup.sh
@@ -235,7 +234,7 @@ Use a new project for this lab. Do not run it in a project that holds real workl
 - Supply chain: secret scan, SAST, dependency audit, image scan, workflow audit, keyless signing by digest.
 - Network policy on the agent, token limits and prompt guard at the gateway.
 
-Step 20 is a full security review table.
+Step 18 is a full security review table.
 
 ---
 
@@ -252,8 +251,7 @@ gke-agents-workshop/
 ├── .github/               secure CI workflow and Dependabot
 ├── agent/                 the agent: FastAPI, Gemini, metrics, traces
 ├── gitops/  argocd/  kargo/   delivery path
-├── k8s/                   HPA, KEDA, Managed Prometheus, Grafana values
-├── loadtest/              k6 script and Job
+├── k8s/                   HPA, Managed Prometheus, Grafana values and dashboard
 ├── monitoring/            Cloud Monitoring alert policies
 ├── gateway/               agentgateway backend, route, limits, guard
 ├── scripts/               env, vClusters, identity, render, promote, break, fix, clean up

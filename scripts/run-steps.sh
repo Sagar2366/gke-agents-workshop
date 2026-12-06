@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs codelab steps 10 to 21 one at a time, with a check after every part. Safe to re-run any step.
+# Runs codelab steps 10 to 19 one at a time, with a check after every part. Safe to re-run any step.
 # Usage:  ./scripts/run-steps.sh 10        one step
 #         ./scripts/run-steps.sh 10 16     steps 10 through 16, in order
 # On the first failed check it stops and prints a DIAGNOSTICS block. Paste that block when asking for help.
@@ -7,7 +7,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh >/dev/null || exit 1
-FROM=${1:?usage: run-steps.sh <step> [last-step]   (steps 10 to 21)}; TO=${2:-$FROM}
+FROM=${1:?usage: run-steps.sh <step> [last-step]   (steps 10 to 19)}; TO=${2:-$FROM}
 
 ok()   { printf '  \033[32mOK\033[0m   %s\n' "$*"; }
 info() { printf '  ...  %s\n' "$*"; }
@@ -19,7 +19,7 @@ vcq()  { vc "$@" 2>/dev/null | perl -CS -ne 'print unless /[\x{2800}-\x{28FF}]/ 
 diag() {
   printf '\n\033[31m---------- DIAGNOSTICS (paste from here) ----------\033[0m\n'
   echo "FAILED (step $CUR): $*"
-  echo "## dev pods (inside the vCluster)"; vcq dev kubectl -n agents get pods,hpa,scaledobject,jobs 2>&1 | head -20
+  echo "## dev pods (inside the vCluster)"; vcq dev kubectl -n agents get pods,hpa 2>&1 | head -20
   echo "## dev agent log (no health checks)"; vcq dev kubectl -n agents logs deploy/triage-agent --tail=40 | grep -v healthz | tail -8 | cut -c1-300
   echo "## host pods vcluster-dev"; kubectl -n vcluster-dev get pods 2>&1 | head -12
   [ -n "${EXTRA_DIAG:-}" ] && eval "$EXTRA_DIAG"
@@ -36,21 +36,16 @@ pf_stop()  { kill "${PF:-0}" 2>/dev/null; wait "${PF:-0}" 2>/dev/null; PF=; }
 trap 'pf_stop' EXIT
 # ask the dev agent N questions through a port-forward; prints "<answered> <last-http-code>"
 ask_dev() {
-  pf_start vcluster-dev triage-agent-x-agents-x-dev 18088:80
+  local lp=$((18100 + RANDOM % 800))   # own port per call: two runs cannot clash
+  pf_start vcluster-dev triage-agent-x-agents-x-dev "$lp:80"
   local n=0 code=000 i
   for i in $(seq 1 "${1:-1}"); do
-    rm -f /tmp/ask.json
-    code=$(curl -s -m 60 -o /tmp/ask.json -w '%{http_code}' -X POST http://localhost:18088/ask \
+    rm -f "/tmp/ask.$$.json"
+    code=$(curl -s -m 60 -o "/tmp/ask.$$.json" -w '%{http_code}' -X POST "http://localhost:$lp/ask" \
       -H 'Content-Type: application/json' -d '{"question":"Where is my order A-1001?"}')
-    grep -q '"answer"' /tmp/ask.json 2>/dev/null && n=$((n+1))
+    grep -q '"answer"' "/tmp/ask.$$.json" 2>/dev/null && n=$((n+1))
   done
   pf_stop; echo "$n $code"
-}
-k6_job() {   # <hold>  start a k6 Job in dev with the given steady duration
-  kubectl create configmap k6-script -n agents --from-file=loadtest/script.js --dry-run=client -o yaml > /tmp/k6-cm.yaml
-  vcq dev kubectl apply -f /tmp/k6-cm.yaml >/dev/null
-  sed "s/{name: HOLD, value: \"3m\"}/{name: HOLD, value: \"$1\"}/" loadtest/k6-job.yaml > /tmp/k6-job.yaml
-  vcq dev kubectl create -f /tmp/k6-job.yaml | grep -o 'job[^ ]*/k6-[a-z0-9]*' | sed 's#.*/##'
 }
 
 # ---------------------------------------------------------------- steps
@@ -101,52 +96,7 @@ s12() {
   todo "open https://console.cloud.google.com/traces/explorer?project=$PROJECT_ID and click a trace: the llm.generate span takes most of the time"
 }
 s13() {
-  step "13. KEDA: scale on requests in flight (inside the dev vCluster)"
-  vcq dev helm repo add kedacore https://kedacore.github.io/charts >/dev/null
-  vcq dev helm repo update kedacore >/dev/null
-  info "installing KEDA 2.21.1 inside the dev vCluster (a few minutes)"
-  vcq dev helm upgrade -i keda kedacore/keda --version 2.21.1 --namespace keda --create-namespace --wait --timeout 10m >/dev/null \
-    || diag "KEDA helm install failed"
-  ok "KEDA installed in the dev vCluster"
-  vcq dev kubectl -n agents delete hpa triage-agent --ignore-not-found >/dev/null
-  crd() { vcq dev kubectl get crd scaledobjects.keda.sh -o name | grep -q scaledobjects; }
-  wait_for 60 "KEDA CRDs" crd || diag "ScaledObject CRD missing"
-  vcq dev kubectl apply -f k8s/40-keda-scaledobject.yaml >/dev/null || diag "applying the ScaledObject failed"
-  read -r N _ <<<"$(ask_dev 2)"   # make sure the metric exists
-  ready() { [ "$(vcq dev kubectl -n agents get scaledobject triage-agent -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' | tail -1)" = True ]; }
-  EXTRA_DIAG='echo "## scaledobject"; vcq dev kubectl -n agents describe scaledobject triage-agent | tail -15; echo "## frontend copy in vCluster"; vcq dev kubectl -n default get svc frontend'
-  wait_for 240 "ScaledObject READY" ready || diag "ScaledObject is not READY"
-  ok "ScaledObject READY, HPA: $(vcq dev kubectl -n agents get hpa -o name | tr '\n' ' ')"
-  EXTRA_DIAG=
-}
-s14() {
-  step "14. Load with k6 (Job inside the dev vCluster)"
-  vcq dev kubectl -n agents delete job --all >/dev/null
-  HOLD=${K6_HOLD:-30s}   # quick check by default; the codelab run uses 3m (K6_HOLD=3m ./scripts/run-steps.sh 14)
-  J=$(k6_job "$HOLD"); [ -n "$J" ] || diag "could not create the k6 Job"
-  ok "started $J: 5 virtual users, 30s ramp, $HOLD steady, 30s down"
-  # checks use the host view (pods appear in vcluster-dev as <name>-x-agents-x-dev): fast and reliable
-  K6POD() { kubectl -n vcluster-dev get pods --no-headers 2>/dev/null | awk -v j="$J-" 'index($1,j)==1{print $1; exit}'; }
-  K6PHASE() { local p; p=$(K6POD); [ -n "$p" ] && kubectl -n vcluster-dev get pod "$p" -o jsonpath='{.status.phase}' 2>/dev/null; }
-  EXTRA_DIAG='echo "## k6 pod (host view)"; kubectl -n vcluster-dev get pods | grep -E "k6|NAME"; P=$(K6POD); [ -n "$P" ] && kubectl -n vcluster-dev describe pod "$P" | tail -6 && kubectl -n vcluster-dev logs "$P" --tail=25'
-  running() { K6PHASE | grep -qE 'Running|Succeeded|Failed'; }
-  wait_for 180 "k6 pod starts" running || diag "the k6 pod did not start"
-  ok "k6 is running ($(K6POD))"
-  agents() { kubectl -n vcluster-dev get pods --no-headers 2>/dev/null | grep -c '^triage-agent-.*-x-agents-x-dev .* Running'; }
-  info "watching agent replicas until k6 ends"
-  MAXR=1; END=$((SECONDS+600))
-  while [ $SECONDS -lt $END ]; do
-    R=$(agents); [ "${R:-0}" -gt "$MAXR" ] 2>/dev/null && { MAXR=$R; info "agent replicas now $R"; }
-    K6PHASE | grep -qE 'Succeeded|Failed' && break; sleep 10
-  done
-  kubectl -n vcluster-dev logs "$(K6POD)" 2>/dev/null | grep -E 'http_req_failed|http_req_duration|checks_succeeded|checks\.|THRESHOLDS|✓|✗' | head -12 | sed 's/^/       /'
-  [ "$(K6PHASE)" = Succeeded ] || diag "k6 did not pass its thresholds (more than 5% errors or p95 over 20s), or did not finish"
-  ok "k6 thresholds passed. Highest agent replica count seen: $MAXR"
-  [ "$MAXR" -gt 1 ] || echo "  note: no scale-up at 5 users with the CPU autoscaler: expected, the agent mostly waits for the model (that is the point of step 13)."
-  EXTRA_DIAG=
-}
-s15() {
-  step "15. Grafana dashboard and alerts"
+  step "13. Grafana dashboard and alerts"
   PW=$(kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d)
   pf_start monitoring grafana 13000:80
   G() { curl -s -u "admin:$PW" -H 'Content-Type: application/json' "http://localhost:13000$@"; }
@@ -174,8 +124,8 @@ s15() {
   done
   gcloud alpha monitoring policies list --filter='displayName~"triage-agent"' --format="table(displayName,enabled)" | sed 's/^/       /'
 }
-s16() {
-  step "16.1 Gateway API and agentgateway"
+s14() {
+  step "14.1 Gateway API and agentgateway"
   # GKE ships the Gateway API and manages it (kube-addon-manager). Use it; install upstream only where it is missing.
   if kubectl get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1; then
     ok "Gateway API already provided by GKE ($(kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}'))"
@@ -191,7 +141,7 @@ s16() {
   # small project quota: give the controller a realistic size (Autopilot default is 0.5 vCPU / 2 GiB per container)
   kubectl -n agentgateway-system set resources deploy --all --requests=cpu=50m,memory=128Mi --limits=cpu=500m,memory=512Mi >/dev/null 2>&1
   ok "agentgateway controller: $(kubectl -n agentgateway-system get pods --no-headers | awk '{print $1" "$3}' | head -1)"
-  step "16.2 Gateway, Vertex AI backend and policies"
+  step "14.2 Gateway, Vertex AI backend and policies"
   EXTRA_DIAG='echo "## gateway objects"; kubectl -n agentgateway-system get gateway,httproute,pods,svc,sa 2>&1; kubectl -n agentgateway-system get agentgatewaybackend,agentgatewaypolicy 2>&1; echo "## controller log"; kubectl -n agentgateway-system logs deploy/agentgateway --tail=10 2>&1 | cut -c1-300'
   kubectl apply -f gateway/10-gateway.yaml >/dev/null || diag "gateway/10-gateway.yaml failed"
   sed "s/PROJECT_ID/${PROJECT_ID}/" gateway/20-vertex-backend.yaml | kubectl apply -f - >/dev/null || diag "gateway/20-vertex-backend.yaml failed"
@@ -202,7 +152,7 @@ s16() {
   kubectl -n agentgateway-system get sa agentgateway-proxy >/dev/null 2>&1 \
     || diag "the proxy ServiceAccount is not named agentgateway-proxy: fix the name in scripts/40-identity.sh and run it"
   ok "proxy ServiceAccount agentgateway-proxy exists (has aiplatform.user from step 7)"
-  step "16.3 Test the gateway (normal question, then a card number)"
+  step "14.3 Test the gateway (normal question, then a card number)"
   pf_start agentgateway-system agentgateway-proxy 18089:80
   gw() { curl -s -m 60 http://localhost:18089/v1/chat/completions -H 'Content-Type: application/json' \
          -d "{\"model\":\"gemini-3.8-flash\",\"messages\":[{\"role\":\"user\",\"content\":\"$1\"}]}"; }
@@ -211,7 +161,7 @@ s16() {
   ok "normal question: $(echo "$R1" | grep -o '"content":"[^"]*' | head -1 | cut -c12-80)"
   echo "$R2" | grep -q 'do not send card numbers' || { echo "  gateway said: ${R2:0:300}"; diag "the card number was not rejected"; }
   ok "card number rejected by the prompt guard"
-  step "16.4 Point the dev agent at the gateway"
+  step "14.4 Point the dev agent at the gateway"
   vcq dev kubectl -n agents set env deployment/triage-agent GATEWAY_URL=http://agentgateway-proxy.default.svc/v1/chat/completions >/dev/null
   vcq dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s >/dev/null || diag "agent rollout with GATEWAY_URL failed"
   read -r N C <<<"$(ask_dev 2)"; [ "$N" -ge 1 ] || diag "the agent does not answer through the gateway (HTTP $C)"
@@ -223,8 +173,8 @@ s16() {
   ok "still answers without its own permission: the gateway's identity makes the model call. Permission restored."
   EXTRA_DIAG=
 }
-s17() {
-  step "17. Gemini Cloud Assist (console)"
+s15() {
+  step "15. Gemini Cloud Assist (console)"
   ROLES=$(gcloud projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' \
     --filter="bindings.members=user:$(gcloud config get-value account 2>/dev/null)" --format='value(bindings.role)' 2>/dev/null)
   for R in roles/cloudaicompanion.user roles/geminicloudassist.user roles/geminicloudassist.investigationCreator roles/cloudasset.viewer; do
@@ -235,18 +185,20 @@ s17() {
   todo "ask: What GKE clusters do I have in this project and are they healthy?"
   todo "ask: Show me the error rate for the workload triage-agent in the last hour."
   todo "open https://console.cloud.google.com/troubleshooting/investigations/list?project=$PROJECT_ID and click Create"
-  pause "If the Create form opened, you use Path A in 18-19. If blocked, Path B (chat). Close the form."
+  pause "If the Create form opened, you use Path A in 16-17. If blocked, Path B (chat). Close the form."
 }
-s18() {
-  step "18. Break it: set up"
+s16() {
+  step "16. Break it: set up"
   vcq dev kubectl -n agents set env deployment/triage-agent GATEWAY_URL- >/dev/null
   vcq dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s >/dev/null || diag "rollout without GATEWAY_URL failed"
-  read -r N C <<<"$(ask_dev 1)"; [ "$N" -ge 1 ] || diag "the agent must be healthy before the break (HTTP $C)"
+  healthy() { read -r n c <<<"$(ask_dev 1)"; [ "$n" -ge 1 ]; }
+  wait_for 480 "the agent is healthy before the break (a recent IAM change can take 1-7 minutes)" healthy \
+    || diag "the agent does not answer: check that ./scripts/21-fix.sh was run (gcloud projects get-iam-policy ... vcluster-dev)"
   ok "dev agent calls Gemini directly again, and answers"
-  vcq dev kubectl -n agents delete job --all >/dev/null
-  J=$(k6_job 15m); ok "steady traffic: k6 job $J (15 minutes, for the alert and the dashboard)"
+  ./scripts/traffic.sh 900 > /tmp/traffic.log 2>&1 &
+  TRAFFIC=$!; ok "steady traffic: one question every 2s for 15 minutes (log: tail -f /tmp/traffic.log)"
   info "one minute of healthy traffic"; sleep 60
-  step "18. Break it"
+  step "16. Break it"
   BROKE=$(date -u +%H:%M:%SZ); ./scripts/20-break.sh
   failing() { read -r n c <<<"$(ask_dev 1)"; [ "$c" = 502 ]; }
   wait_for 480 "requests start failing (IAM change takes 1-7 minutes)" failing || diag "requests still succeed 8 minutes after the break"
@@ -255,7 +207,7 @@ s18() {
   logged() { [ -n "$(gcloud logging read "$AF" --limit=1 --freshness=15m --format='value(jsonPayload.request_id)' 2>/dev/null)" ]; }
   wait_for 240 "the log lines that the PermissionDenied alert watches" logged || diag "no log line matches the alert filter"
   ok "log lines match the alert filter: the alert will open an incident"
-  step "18. Detect and Diagnose (console)"
+  step "16. Detect and Diagnose (console)"
   todo "Detect: https://console.cloud.google.com/monitoring/alerting?project=$PROJECT_ID  incident 'triage-agent: PermissionDenied in logs' (3-5 min)"
   todo "Path A: in the incident click Investigate, add: triage-agent requests fail in the vcluster-dev namespace of the agents-platform cluster. Create."
   todo "Path B: Cloud Assist chat: Requests from the workload triage-agent in namespace vcluster-dev on GKE cluster agents-platform started failing in the last 15 minutes. Find the root cause using logs and IAM."
@@ -265,8 +217,8 @@ s18() {
     --filter='bindings.members~vcluster-dev AND bindings.role=roles/aiplatform.user' --format='value(bindings.members)')
   [ -z "$M" ] && ok "confirmed with one command: the vcluster-dev identity has no roles/aiplatform.user" || echo "  note: the binding is already back: $M"
 }
-s19() {
-  step "19. Remediate (Cloud Assist writes the fix, you approve it)"
+s17() {
+  step "17. Remediate (Cloud Assist writes the fix, you approve it)"
   todo "Path A: in the top hypothesis, Next steps > Generate plan. Path B: ask for the gcloud command, narrowest role."
   todo "check: role is only roles/aiplatform.user, project is $PROJECT_ID, member is the vcluster-dev principal (no wildcard, no allUsers)"
   todo "run it (Path A: Run. Path B: paste in this terminal's other tab)"
@@ -283,25 +235,33 @@ s19() {
   answers() { read -r n c <<<"$(ask_dev 1)"; [ "$n" -ge 1 ]; }
   wait_for 480 "requests work again" answers || diag "the agent still fails after the fix"
   ok "the agent answers again. The incident closes by itself in a few minutes."
-  vcq dev kubectl -n agents delete job --all >/dev/null; ok "k6 stopped"
-  step "19. Prevent (console)"
+  pkill -f 'scripts/traffic.sh 900' 2>/dev/null; ok "traffic stopped"
+  step "17. Prevent (console)"
   todo "Cloud Assist chat: We just fixed a missing roles/aiplatform.user binding on a GKE workload identity. Give me three prevention steps: one alert, one change control, one pipeline check. Keep the answers specific to Google Cloud and GKE."
   todo "then: Who changed IAM policy in this project in the last hour?"
   pause "Compare with the codelab's three answers (keep the alert, identity in code, post-deploy check)"
 }
-s20() {
-  step "20. Security review: check it yourself"
+s18() {
+  step "18. Security review: check it yourself"
   kubectl get networkpolicy -A | grep -E "vcluster-|agents" | sed 's/^/       /'
   kubectl -n vcluster-prod get resourcequota | sed 's/^/       /'
   gcloud iam service-accounts list --format="table(email,disabled)" | sed 's/^/       /'
   OE=$(gcloud projects get-iam-policy "$PROJECT_ID" --flatten="bindings[].members" \
     --filter="bindings.role:roles/owner OR bindings.role:roles/editor" --format="value(bindings.role,bindings.members)")
   echo "$OE" | sed 's/^/       /'
-  echo "$OE" | grep -q 'serviceAccount:' && diag "a service account has Owner or Editor: remove it" 
-  ok "only people have Owner or Editor; no service account does"
+  SA=$(echo "$OE" | grep 'serviceAccount:' | awk '{print $1" "$2}')
+  if [ -n "$SA" ]; then
+    echo "  FINDING  a service account has Owner or Editor:"; echo "$SA" | sed 's/^/           /'
+    echo "$SA" | grep -q -- '-compute@developer.gserviceaccount.com' && \
+      echo "           This is the Compute Engine default service account. Google Cloud grants it Editor automatically. The workshop does not use it (nodes run as gke-nodes)."
+    echo "  FIX      (review first, then run):"
+    echo "$SA" | while read -r R M; do echo "           gcloud projects remove-iam-policy-binding $PROJECT_ID --role=$R --member=$M --condition=None"; done
+  else
+    ok "only people have Owner or Editor; no service account does"
+  fi
 }
-s21() {
-  step "21. Clean up (deletes the cluster, network, registry and identities)"
+s19() {
+  step "19. Clean up (deletes the cluster, network, registry and identities)"
   printf '  \033[31mThis destroys everything in %s that the workshop created.\033[0m Type destroy to continue: ' "$PROJECT_ID"
   read -r A; [ "$A" = destroy ] || { echo "  skipped"; return 0; }
   ./scripts/99-cleanup.sh
@@ -312,7 +272,7 @@ s21() {
 }
 
 for CUR in $(seq "$FROM" "$TO"); do
-  type "s$CUR" >/dev/null 2>&1 || { echo "no step $CUR (use 10 to 21)"; exit 1; }
+  type "s$CUR" >/dev/null 2>&1 || { echo "no step $CUR (use 10 to 19)"; exit 1; }
   "s$CUR"
   printf '\n\033[32mStep %s complete.\033[0m\n' "$CUR"
 done

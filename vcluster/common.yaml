@@ -9,9 +9,9 @@ sync:
 networking:
   replicateServices:
     fromHost:            # let pods inside reach two shared services that live on the host
-    - from: monitoring/frontend                       # Managed Prometheus query endpoint (KEDA, Grafana)
+    - from: monitoring/frontend                       # Managed Prometheus query endpoint (Grafana)
       to: default/frontend
-    - from: agentgateway-system/agentgateway-proxy    # the model gateway (step 15)
+    - from: agentgateway-system/agentgateway-proxy    # the model gateway (step 14)
       to: default/agentgateway-proxy
 integrations:
   metricsServer:         # lets "kubectl top" and the HPA work inside the vCluster

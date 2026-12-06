@@ -2,7 +2,7 @@
 # Ask the agent (or the gateway) a question from this machine, through a private tunnel. Prints the reply and the time.
 #   ./scripts/ask.sh                                   dev agent, the default question
 #   ./scripts/ask.sh prod "What is your return policy?"
-#   ./scripts/ask.sh gateway "Say hello in five words"   straight to agentgateway (step 16)
+#   ./scripts/ask.sh gateway "Say hello in five words"   straight to agentgateway (step 14)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 TARGET=${1:-dev}; Q=${2:-"Where is my order A-1001?"}
