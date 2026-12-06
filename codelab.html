@@ -284,12 +284,12 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <ol>
 <li>Open the workshop repository on GitHub and click <strong>Fork</strong>. Keep the name <code>gke-agents-workshop</code>. Leave the fork <strong>public</strong>. Argo CD then needs no credential to read it.</li>
 <li>In your fork open <strong>Actions</strong> and click <strong>I understand my workflows, enable them</strong>. GitHub disables workflows in new forks until you do this.</li>
-<li>Create a token that Kargo and your <code>git push</code> will use. Open <strong>GitHub &gt; Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token</strong>.
+<li>Create a token for Kargo, which pushes the <code>stage/*</code> branches to your fork. Open <strong>GitHub &gt; Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token</strong>.
    - Name: <code>workshop</code>
    - Expiration: 7 days
    - Repository access: <strong>Only select repositories</strong>, then pick your fork
    - Permissions, Repository permissions: <strong>Contents: Read and write</strong>. Leave everything else at No access.</li>
-<li>Copy the token and keep it open in a text editor. You paste it twice later. GitHub shows it only once.</li>
+<li>Copy the token and keep it open in a text editor. You paste it once, in step 9.3. GitHub shows it only once.</li>
 </ol>
 <aside class="special"><p>This is least privilege in practice. The token reaches one repository, can only read and write its contents, and expires in a week. A classic token with the <code>repo</code> scope would reach every repository you own.</p></aside>
 
@@ -952,16 +952,12 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>Verify:</strong> three Secrets <code>cluster-dev</code>, <code>cluster-test</code> and <code>cluster-prod</code>.</p>
 <aside class="special"><p>The Secret holds a client certificate for the vCluster's own admin, not for the host cluster. Argo CD can change things inside the vClusters, and has no rights on the host beyond its own namespace.</p></aside>
 
-<h3>9.2 Put your own values into the manifests</h3>
-<p>The manifests contain the placeholders <code>PROJECT_ID</code>, <code>REGION</code> and <code>GIT_REPO_URL</code>. Fill them in and push to your fork.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/30-render-gitops.sh</span>
-<span class="pln">git</span> <span class="pln">config</span> <span class="pln">user.email</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">GIT_USER</span><span class="str">}</span><span class="str">@users.noreply.github.com</span><span class="str">&quot;</span>
-<span class="pln">git</span> <span class="pln">config</span> <span class="pln">user.name</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">GIT_USER</span><span class="str">}</span><span class="str">&quot;</span>
-<span class="pln">git</span> <span class="pln">add</span> <span class="pln">-A</span>
-<span class="pln">git</span> <span class="pln">commit</span> <span class="pln">-m</span> <span class="str">&quot;Render workshop values&quot;</span>
-<span class="pln">git</span> <span class="pln">push</span> <span class="pln">https://</span><span class="str">${</span><span class="pln">GIT_USER</span><span class="str">}</span><span class="pln">@github.com/</span><span class="str">${</span><span class="pln">GITHUB_REPO</span><span class="str">}</span><span class="pln">.git</span> <span class="pln">main</span></code></pre></div>
-<p>When Git asks for a password, paste the fine-grained token from step 2.</p>
-<p><strong>Verify:</strong> <code>git log --oneline -1</code> shows your commit, and the file is changed on GitHub.</p>
+<h3>9.2 Fill in your own values</h3>
+<p><code>argocd/</code> and <code>kargo/</code> contain the placeholders <code>PROJECT_ID</code>, <code>REGION</code> and <code>GIT_REPO_URL</code>. The script writes filled-in copies to <code>.rendered/</code>, which Git ignores. You apply them from there in 9.4.</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/30-render-gitops.sh</span></code></pre></div>
+<p><strong>Verify:</strong> the last line says <code>Rendered into .rendered/ for project &lt;your project&gt; and repo &lt;your fork&gt;</code>.</p>
+<aside class="special"><p>Nothing about your project is committed to Git. The manifests in <code>gitops/</code> use the placeholder image name <code>triage-agent</code>, and Kargo writes your registry and the image digest into the <code>stage/*</code> branches when it promotes. The agent reads its project from the GKE metadata server. Your fork stays identical to the template, so you can pull fixes without conflicts.</p></aside>
+
 <h3>9.3 Give Kargo the Git token</h3>
 <p><strong>Why:</strong> Kargo pushes the <code>stage/*</code> branches. A token is the one secret in this workshop, so it is kept to its minimum: one repository, contents only, 7 days, and it sits in the single Kargo project namespace.</p>
 <p>First create the project, which also creates the namespace:</p>
@@ -978,10 +974,10 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <aside class="warning"><p>This is a lab shortcut. In real life use a GitHub App with short-lived tokens, or a secret store such as Secret Manager through External Secrets. A personal token ties the pipeline to a person.</p></aside>
 
 <h3>9.4 Apply the Argo CD project and the Kargo pipeline</h3>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">argocd/project.yaml</span>
-<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">argocd/applicationset.yaml</span>
-<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">kargo/warehouse.yaml</span>
-<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">kargo/stages.yaml</span></code></pre></div>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/argocd/project.yaml</span>
+<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/argocd/applicationset.yaml</span>
+<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/kargo/warehouse.yaml</span>
+<span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/kargo/stages.yaml</span></code></pre></div>
 <p>The Argo CD project is a fence: these three vClusters only, this repo only, and only the resource kinds the agent needs. An application that tries to create a ClusterRole is refused.</p>
 <h3>9.5 Watch the first promotion</h3>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">get</span> <span class="pln">warehouse,freight,stage</span></code></pre></div>
@@ -1043,6 +1039,11 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Promotion fails at <code>git-push</code></td>
 <td>Token wrong or too narrow</td>
 <td>Create a new token with Contents read and write, delete the Secret and repeat 9.3</td>
+</tr>
+<tr>
+<td><code>.rendered/...: no such file or directory</code></td>
+<td>9.2 was skipped, or you are in another folder</td>
+<td>Run <code>./scripts/30-render-gitops.sh</code> from the repo root</td>
 </tr>
 <tr>
 <td>Promotion fails at <code>argocd-update</code></td>

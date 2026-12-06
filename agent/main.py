@@ -15,6 +15,13 @@ MODEL = os.getenv("MODEL_NAME", "gemini-3.8-flash")        # set MODEL_NAME to c
 GATEWAY_URL = os.getenv("GATEWAY_URL", "")                 # e.g. http://agentgateway-proxy.agentgateway-system.svc/v1/chat/completions
 MOCK = os.getenv("MOCK_LLM", "0") == "1"                   # lets you test locally without Google Cloud
 OTEL = os.getenv("OTEL_ENABLED", "0") == "1"
+if not PROJECT and not MOCK:
+    # On GKE the metadata server knows the project, so the manifests in Git carry no project ID at all.
+    import google.auth, google.auth.exceptions
+    try:
+        PROJECT = google.auth.default()[1] or ""
+    except google.auth.exceptions.DefaultCredentialsError:
+        PROJECT = ""
 # urlopen also accepts file:// and other schemes. Refuse to start unless the gateway URL is plain HTTP(S).
 if GATEWAY_URL and not GATEWAY_URL.lower().startswith(("http://", "https://")):
     sys.exit(f"GATEWAY_URL must start with http:// or https://, got {GATEWAY_URL!r}")

@@ -23,7 +23,8 @@ spec:
     config:
       path: ./src/gitops/overlays/${{ vars.stage }}
       images:
-      - image: ${{ vars.imageRepo }}
+      - image: triage-agent                                # the placeholder name in gitops/base/deployment.yaml
+        newName: ${{ vars.imageRepo }}                     # your registry, so Git holds no project ID
         digest: ${{ imageFrom(vars.imageRepo).Digest }}   # deploy by digest: what was scanned is what runs
   - uses: kustomize-build
     config:

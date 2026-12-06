@@ -126,12 +126,12 @@ The pipeline and Kargo both write to Git, so you need your own copy of the repos
 
 1. Open the workshop repository on GitHub and click **Fork**. Keep the name `gke-agents-workshop`. Leave the fork **public**. Argo CD then needs no credential to read it.
 2. In your fork open **Actions** and click **I understand my workflows, enable them**. GitHub disables workflows in new forks until you do this.
-3. Create a token that Kargo and your `git push` will use. Open **GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
+3. Create a token for Kargo, which pushes the `stage/*` branches to your fork. Open **GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
    - Name: `workshop`
    - Expiration: 7 days
    - Repository access: **Only select repositories**, then pick your fork
    - Permissions, Repository permissions: **Contents: Read and write**. Leave everything else at No access.
-4. Copy the token and keep it open in a text editor. You paste it twice later. GitHub shows it only once.
+4. Copy the token and keep it open in a text editor. You paste it once, in step 9.3. GitHub shows it only once.
 
 Positive
 : This is least privilege in practice. The token reaches one repository, can only read and write its contents, and expires in a week. A classic token with the `repo` scope would reach every repository you own.
@@ -704,22 +704,18 @@ kubectl -n argocd get secret -l argocd.argoproj.io/secret-type=cluster
 Positive
 : The Secret holds a client certificate for the vCluster's own admin, not for the host cluster. Argo CD can change things inside the vClusters, and has no rights on the host beyond its own namespace.
 
-### 9.2 Put your own values into the manifests
+### 9.2 Fill in your own values
 
-The manifests contain the placeholders `PROJECT_ID`, `REGION` and `GIT_REPO_URL`. Fill them in and push to your fork.
+`argocd/` and `kargo/` contain the placeholders `PROJECT_ID`, `REGION` and `GIT_REPO_URL`. The script writes filled-in copies to `.rendered/`, which Git ignores. You apply them from there in 9.4.
 
 ```
 ./scripts/30-render-gitops.sh
-git config user.email "${GIT_USER}@users.noreply.github.com"
-git config user.name "${GIT_USER}"
-git add -A
-git commit -m "Render workshop values"
-git push https://${GIT_USER}@github.com/${GITHUB_REPO}.git main
 ```
 
-When Git asks for a password, paste the fine-grained token from step 2.
+**Verify:** the last line says `Rendered into .rendered/ for project <your project> and repo <your fork>`.
 
-**Verify:** `git log --oneline -1` shows your commit, and the file is changed on GitHub.
+Positive
+: Nothing about your project is committed to Git. The manifests in `gitops/` use the placeholder image name `triage-agent`, and Kargo writes your registry and the image digest into the `stage/*` branches when it promotes. The agent reads its project from the GKE metadata server. Your fork stays identical to the template, so you can pull fixes without conflicts.
 
 ### 9.3 Give Kargo the Git token
 
@@ -750,10 +746,10 @@ Negative
 ### 9.4 Apply the Argo CD project and the Kargo pipeline
 
 ```
-kubectl apply -f argocd/project.yaml
-kubectl apply -f argocd/applicationset.yaml
-kubectl apply -f kargo/warehouse.yaml
-kubectl apply -f kargo/stages.yaml
+kubectl apply -f .rendered/argocd/project.yaml
+kubectl apply -f .rendered/argocd/applicationset.yaml
+kubectl apply -f .rendered/kargo/warehouse.yaml
+kubectl apply -f .rendered/kargo/stages.yaml
 ```
 
 The Argo CD project is a fence: these three vClusters only, this repo only, and only the resource kinds the agent needs. An application that tries to create a ClusterRole is refused.
@@ -827,6 +823,7 @@ Click **Web Preview** (top right of Cloud Shell), then **Change port**, enter 80
 | Warehouse `Healthy` is `False` with `unauthorized` | The Kargo Workload Identity binding is missing | Repeat the three commands under 8.3 |
 | Freight never appears | The tag does not match `^v1.0.0` | `gcloud artifacts docker tags list ${REGISTRY}/triage-agent` |
 | Promotion fails at `git-push` | Token wrong or too narrow | Create a new token with Contents read and write, delete the Secret and repeat 9.3 |
+| `.rendered/...: no such file or directory` | 9.2 was skipped, or you are in another folder | Run `./scripts/30-render-gitops.sh` from the repo root |
 | Promotion fails at `argocd-update` | The Application is missing or has no annotation | `kubectl -n argocd get applications` and repeat 9.4 |
 | `ImagePullBackOff` in a vCluster | The node identity cannot read the registry | `gcloud artifacts repositories get-iam-policy agents --location=${REGION}` should list the `gke-nodes` service account as reader |
 | Application shows `OutOfSync` for replicas | Replicas are owned by HPA/KEDA | The ApplicationSet already ignores replicas. Click Refresh |
