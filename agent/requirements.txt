@@ -4,4 +4,4 @@ google-genai>=1.0
 prometheus-client==0.26.*
 opentelemetry-sdk>=1.27
 opentelemetry-exporter-gcp-trace>=1.7
-opentelemetry-instrumentation-fastapi>=0.48b0
+opentelemetry-instrumentation-fastapi>=0.66b3
