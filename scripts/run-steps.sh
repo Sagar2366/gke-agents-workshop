@@ -33,7 +33,7 @@ wait_for() {   # <seconds> <description> <command...>
   until "$@" >/dev/null 2>&1; do [ $SECONDS -ge $end ] && return 1; sleep 10; done
 }
 pf_start() { kubectl -n "$1" port-forward "svc/$2" "$3" >/dev/null 2>&1 & PF=$!; sleep 4; }
-pf_stop()  { kill "${PF:-0}" 2>/dev/null; wait "${PF:-0}" 2>/dev/null; PF=; }
+pf_stop()  { [ -n "${PF:-}" ] && { kill "$PF" 2>/dev/null; wait "$PF" 2>/dev/null; }; PF=; }   # never "kill 0": that is the whole process group
 trap 'pf_stop' EXIT
 # ask the dev agent N questions through a port-forward; prints "<answered> <last-http-code>"
 ask_dev() {
@@ -137,7 +137,7 @@ s14() {
   helm upgrade -i agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds --version v1.8.1 \
     --namespace agentgateway-system --create-namespace >/dev/null || diag "agentgateway-crds install failed"
   # already installed (and right-sized)? Then do not reinstall: helm would clash with the right-sizing (kubectl-set)
-  if [ "$(helm -n agentgateway-system status agentgateway -o json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["info"]["status"])' 2>/dev/null)" = deployed ]; then
+  if [ "$(kubectl -n agentgateway-system get deploy agentgateway -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" -ge 1 ] 2>/dev/null; then
     ok "agentgateway already installed"
   else
     info "installing agentgateway v1.8.1 (a few minutes)"
