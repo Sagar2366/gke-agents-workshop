@@ -153,6 +153,6 @@ s9() {
 for CUR in 3 4 5 6 7 8 9; do [ "$CUR" -ge "$FROM" ] && "s$CUR"; done
 START=$(( FROM > 10 ? FROM : 10 ))
 CUR=$START; step "10 to 18 via run-steps.sh (unattended)"
-AUTO=1 ./scripts/run-steps.sh "$START" 18 || { CUR="(see the run-steps diagnostics above)"; exit 1; }
+AUTO=1 bash ./scripts/run-steps.sh "$START" 18 || { CUR="(see the run-steps diagnostics above)"; exit 1; }
 printf '\n\033[32mThe whole workshop ran from zero in %d minutes.\033[0m\n' $(( (SECONDS-T0)/60 ))
 echo "  Kargo admin password: $(cat "$HOME/.workshop-kargo-password" 2>/dev/null)   Open the UIs: KARGO_PASSWORD=\$(cat ~/.workshop-kargo-password) ./scripts/open-uis.sh"
