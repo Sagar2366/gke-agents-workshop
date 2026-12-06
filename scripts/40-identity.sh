@@ -5,7 +5,8 @@
 # Usage: scripts/40-identity.sh          (binds dev, test and prod)
 #        scripts/40-identity.sh dev      (one environment)
 set -euo pipefail
-source "$(dirname "$0")/env.sh"
+cd "$(dirname "$0")/.."   # run from anywhere: work from the repo root
+source scripts/env.sh
 ENVS=${1:-"dev test prod"}
 for E in $ENVS; do
   M="principal://iam.googleapis.com/$POOL/subject/ns/vcluster-$E/sa/triage-agent-x-agents-x-$E"

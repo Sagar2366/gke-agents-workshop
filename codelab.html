@@ -210,7 +210,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li>A Google Cloud project with billing enabled</li>
 <li>A GitHub account</li>
 <li>A basic understanding of Docker and Kubernetes</li>
-<li>A browser. You use Cloud Shell, so nothing is installed on your laptop</li>
+<li>A browser. You use Cloud Shell, so nothing is installed on your laptop. You can also run everything from a Mac or Linux laptop: step 3 lists what to install</li>
 </ul>
 <aside class="warning"><p>This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 21.</p></aside>
 
@@ -300,6 +300,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <ol>
 <li>In the Cloud Console click <strong>Activate Cloud Shell</strong> (the <code>&gt;_</code> icon, top right). Click <strong>Continue</strong> if asked.</li>
 </ol>
+<aside class="special"><p><strong>Running from your laptop instead of Cloud Shell (macOS or Linux).</strong> Install the tools once. On macOS: <code>brew install --cask gcloud-cli</code>, then <code>brew install kubernetes-cli helm hashicorp/tap/terraform</code>, then <code>gcloud components install gke-gcloud-auth-plugin</code>. Then sign in twice: <code>gcloud auth login</code> (for gcloud and kubectl) and <code>gcloud auth application-default login</code> (for Terraform and Python, which Cloud Shell does for you). Clone wherever you like and use that folder wherever this lab says <code>~/gke-agents-workshop</code>. <code>scripts/env.sh</code> creates a Python virtualenv in <code>~/.venvs/gke-workshop</code> on first run, because Homebrew Python does not allow <code>pip install --user</code>. Where the lab says <strong>Web Preview</strong>, open <code>http://localhost:&lt;port&gt;</code> in your browser instead.</p></aside>
+
 <p><strong>Run:</strong> replace the two values in capitals, then run the block. Use your own GitHub user name.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">export</span> <span class="pln">PROJECT_ID</span><span class="pln">=</span><span class="pln">YOUR_PROJECT_ID</span>
 <span class="kwd">export</span> <span class="pln">GIT_USER</span><span class="pln">=</span><span class="pln">YOUR_GITHUB_USER</span>
@@ -313,8 +315,11 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <h3>Install the vCluster command line tool</h3>
 <p><strong>Run:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">mkdir</span> <span class="pln">-p</span> <span class="pln">~/.local/bin</span>
-<span class="pln">curl</span> <span class="pln">-fsSL</span> <span class="pln">-o</span> <span class="pln">~/.local/bin/vcluster</span> <span class="pln">https://github.com/loft-sh/vcluster/releases/download/v0.38.0/vcluster-linux-amd64</span>
+<span class="pln">OS</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">uname</span> <span class="pln">-s</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="str">&#x27;[:upper:]&#x27;</span> <span class="str">&#x27;[:lower:]&#x27;</span><span class="kwd">)</span><span class="pln">;</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">uname</span> <span class="pln">-m</span><span class="kwd">)</span>
+<span class="kwd">case</span> <span class="str">&quot;</span><span class="pln">$ARCH</span><span class="str">&quot;</span> <span class="kwd">in</span> <span class="pln">x86_64</span><span class="pln">)</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="pln">amd64</span> <span class="pln">;</span><span class="pln">;</span> <span class="pln">aarch64</span><span class="pln">|</span><span class="pln">arm64</span><span class="pln">)</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="pln">arm64</span> <span class="pln">;</span><span class="pln">;</span> <span class="kwd">esac</span>
+<span class="pln">curl</span> <span class="pln">-fsSL</span> <span class="pln">-o</span> <span class="pln">~/.local/bin/vcluster</span> <span class="pln">https://github.com/loft-sh/vcluster/releases/download/v0.38.0/vcluster-</span><span class="str">${</span><span class="pln">OS</span><span class="str">}</span><span class="pln">-</span><span class="str">${</span><span class="pln">ARCH</span><span class="str">}</span>
 <span class="pln">chmod</span> <span class="pln">+x</span> <span class="pln">~/.local/bin/vcluster</span>
+<span class="pln">[</span> <span class="str">&quot;</span><span class="pln">$OS</span><span class="str">&quot;</span> <span class="pln">=</span> <span class="pln">darwin</span> <span class="pln">]</span> <span class="pln">&amp;&amp;</span> <span class="pln">xattr</span> <span class="pln">-d</span> <span class="pln">com.apple.quarantine</span> <span class="pln">~/.local/bin/vcluster</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span>
 <span class="pln">vcluster</span> <span class="pln">--version</span></code></pre></div>
 <p><strong>Verify:</strong> the output says <code>vcluster version 0.38.0</code>.</p>
 <h3>Enable the APIs needed before Terraform</h3>
@@ -517,7 +522,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li><strong>Quotas</strong> are set on each vCluster. Dev and test get 4 CPU and 8 GiB, prod gets 8 CPU and 16 GiB. Nobody can run more than that, so nobody can spend more than that.</li>
 </ul>
 <h3>Create the shared services first</h3>
-<p>The vClusters copy two host services into themselves: the Prometheus query frontend (<code>monitoring/frontend</code>) and the gateway (<code>agentgateway-system/agentgateway-proxy</code>). Create the first one now, so it exists when the vClusters start.</p>
+<p>The vClusters copy two host services into themselves: the Prometheus query frontend (<code>monitoring/frontend</code>) and the gateway (<code>agentgateway-system/agentgateway-proxy</code>). Create the first one now, so it exists when the vClusters start. (<code>scripts/35-vclusters.sh</code> also creates it if it is missing, so nothing breaks if you skip this block.)</p>
 <p><strong>Run:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">sed</span> <span class="str">&quot;</span><span class="str">s/PROJECT_ID/</span><span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span><span class="str">/g</span><span class="str">&quot;</span> <span class="pln">k8s/45-gmp-frontend.yaml</span> <span class="pln">|</span> <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">-</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/frontend</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">300s</span></code></pre></div>
@@ -568,6 +573,11 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>vc: command not found</code></td>
 <td>New shell</td>
 <td><code>source scripts/env.sh</code></td>
+</tr>
+<tr>
+<td><code>no such file or directory: ./scripts/35-vclusters.sh</code></td>
+<td>You are still in <code>infra/</code> from step 4</td>
+<td><code>cd ..</code> and run it again. The scripts work from the repo root</td>
 </tr>
 <tr>
 <td><code>vcluster: command not found</code></td>
@@ -830,7 +840,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>What:</strong> it runs in host namespace <code>kargo</code>. It watches the registry, edits Git, and asks Argo CD to sync. It never touches a cluster itself.</p>
 <p><strong>How:</strong> Kargo needs an admin password hash and a signing key. Make them now, and keep the password to log in to the optional UI.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">export</span> <span class="pln">KARGO_PASSWORD</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">openssl</span> <span class="pln">rand</span> <span class="pln">-base64</span> <span class="lit">16</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="pln">-d</span> <span class="str">&#x27;=+/&#x27;</span> <span class="pln">|</span> <span class="pln">cut</span> <span class="pln">-c1-16</span><span class="kwd">)</span>
-<span class="kwd">export</span> <span class="pln">KARGO_HASH</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span> <span class="pln">||</span> <span class="pln">(</span><span class="pln">pip</span> <span class="pln">install</span> <span class="pln">--quiet</span> <span class="pln">--user</span> <span class="pln">bcrypt</span> <span class="pln">&amp;&amp;</span> <span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span><span class="kwd">)</span><span class="pln">)</span>
+<span class="kwd">export</span> <span class="pln">KARGO_HASH</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span> <span class="pln">||</span> <span class="pln">(</span><span class="pln">python3</span> <span class="pln">-m</span> <span class="pln">pip</span> <span class="pln">install</span> <span class="pln">--quiet</span> <span class="pln">bcrypt</span> <span class="pln">&amp;&amp;</span> <span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span><span class="kwd">)</span><span class="pln">)</span>
 <span class="kwd">export</span> <span class="pln">KARGO_SIGNING_KEY</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">openssl</span> <span class="pln">rand</span> <span class="pln">-base64</span> <span class="lit">29</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="pln">-d</span> <span class="str">&#x27;=+/&#x27;</span><span class="kwd">)</span>
 <span class="kwd">echo</span> <span class="str">&quot;</span><span class="str">Kargo admin password: </span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span></code></pre></div>
 <p>Write that password down. Then install:</p>
@@ -904,7 +914,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <tr>
 <td><code>bcrypt</code> import error</td>
 <td>The module was not installed</td>
-<td><code>pip install --user bcrypt</code> then repeat the hash command</td>
+<td><code>source scripts/env.sh</code>, then <code>python3 -m pip install bcrypt</code> and repeat the hash command</td>
 </tr>
 <tr>
 <td>Pods stay <code>Pending</code> for minutes</td>
@@ -985,7 +995,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>This is optional, everything above works from the command line. Open a second Cloud Shell tab, run <code>source ~/gke-agents-workshop/scripts/env.sh</code>, and run one of:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">port-forward</span> <span class="pln">svc/argocd-server</span> <span class="lit">8080</span><span class="pln">:443</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">kargo</span> <span class="pln">port-forward</span> <span class="pln">svc/kargo-api</span> <span class="lit">8081</span><span class="pln">:80</span></code></pre></div>
-<p>Click <strong>Web Preview</strong> (top right of Cloud Shell), then <strong>Change port</strong>, enter 8080 or 8081. Argo CD login is <code>admin</code> with the password from <code>kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d</code>. Kargo login is <code>admin</code> with the password you wrote down.</p>
+<p>Click <strong>Web Preview</strong> (top right of Cloud Shell), then <strong>Change port</strong>, enter 8080 or 8081. On a laptop, open https://localhost:8080 (Argo CD, accept the self-signed certificate) or http://localhost:8081 (Kargo) instead. Argo CD login is <code>admin</code> with the password from <code>kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d</code>. Kargo login is <code>admin</code> with the password you wrote down.</p>
 <p><strong>If something goes wrong</strong></p>
 <table>
 <thead>

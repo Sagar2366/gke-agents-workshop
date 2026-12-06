@@ -2,7 +2,8 @@
 # Deletes everything the workshop created. Safe to re-run. Works with Terraform or OpenTofu.
 # Order matters: remove the gateway first so its load balancer is deleted cleanly, then Terraform, then the IAM bindings.
 set -uo pipefail
-source "$(dirname "$0")/env.sh"
+cd "$(dirname "$0")/.."   # run from anywhere: work from the repo root
+source scripts/env.sh
 TF=$(command -v tofu || command -v terraform)
 if gcloud container clusters get-credentials agents-platform --location="$REGION" >/dev/null 2>&1; then
   kubectl -n agentgateway-system delete gateway --all --ignore-not-found --wait=false >/dev/null 2>&1
@@ -10,7 +11,7 @@ if gcloud container clusters get-credentials agents-platform --location="$REGION
   for E in dev test prod; do helm -n "vcluster-$E" uninstall "$E" >/dev/null 2>&1; done
   sleep 30
 fi
-( cd "$(dirname "$0")/../infra" && "$TF" destroy -auto-approve -var="project_id=$PROJECT_ID" -var="github_repo=$GITHUB_REPO" -var="region=$REGION" )
+( cd infra && "$TF" destroy -auto-approve -var="project_id=$PROJECT_ID" -var="github_repo=$GITHUB_REPO" -var="region=$REGION" )
 rm_binding () { gcloud projects remove-iam-policy-binding "$PROJECT_ID" --role="$1" --member="$2" --condition=None --quiet >/dev/null 2>&1; }
 for E in dev test prod; do
   M="principal://iam.googleapis.com/$POOL/subject/ns/vcluster-$E/sa/triage-agent-x-agents-x-$E"

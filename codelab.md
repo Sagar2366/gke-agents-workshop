@@ -81,7 +81,7 @@ Even with AI helping at every stage, you still plan, code, build, test, deploy a
 - A Google Cloud project with billing enabled
 - A GitHub account
 - A basic understanding of Docker and Kubernetes
-- A browser. You use Cloud Shell, so nothing is installed on your laptop
+- A browser. You use Cloud Shell, so nothing is installed on your laptop. You can also run everything from a Mac or Linux laptop: step 3 lists what to install
 
 Negative
 : This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 21.
@@ -151,6 +151,9 @@ Stage: **Code**
 
 1. In the Cloud Console click **Activate Cloud Shell** (the `>_` icon, top right). Click **Continue** if asked.
 
+Positive
+: **Running from your laptop instead of Cloud Shell (macOS or Linux).** Install the tools once. On macOS: `brew install --cask gcloud-cli`, then `brew install kubernetes-cli helm hashicorp/tap/terraform`, then `gcloud components install gke-gcloud-auth-plugin`. Then sign in twice: `gcloud auth login` (for gcloud and kubectl) and `gcloud auth application-default login` (for Terraform and Python, which Cloud Shell does for you). Clone wherever you like and use that folder wherever this lab says `~/gke-agents-workshop`. `scripts/env.sh` creates a Python virtualenv in `~/.venvs/gke-workshop` on first run, because Homebrew Python does not allow `pip install --user`. Where the lab says **Web Preview**, open `http://localhost:<port>` in your browser instead.
+
 **Run:** replace the two values in capitals, then run the block. Use your own GitHub user name.
 
 ```
@@ -176,8 +179,11 @@ Project my-project (123456789012), region us-central1, repo my-user/gke-agents-w
 
 ```
 mkdir -p ~/.local/bin
-curl -fsSL -o ~/.local/bin/vcluster https://github.com/loft-sh/vcluster/releases/download/v0.38.0/vcluster-linux-amd64
+OS=$(uname -s | tr '[:upper:]' '[:lower:]'); ARCH=$(uname -m)
+case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;; esac
+curl -fsSL -o ~/.local/bin/vcluster https://github.com/loft-sh/vcluster/releases/download/v0.38.0/vcluster-${OS}-${ARCH}
 chmod +x ~/.local/bin/vcluster
+[ "$OS" = darwin ] && xattr -d com.apple.quarantine ~/.local/bin/vcluster 2>/dev/null
 vcluster --version
 ```
 
@@ -331,7 +337,7 @@ Three results matter to you:
 
 ### Create the shared services first
 
-The vClusters copy two host services into themselves: the Prometheus query frontend (`monitoring/frontend`) and the gateway (`agentgateway-system/agentgateway-proxy`). Create the first one now, so it exists when the vClusters start.
+The vClusters copy two host services into themselves: the Prometheus query frontend (`monitoring/frontend`) and the gateway (`agentgateway-system/agentgateway-proxy`). Create the first one now, so it exists when the vClusters start. (`scripts/35-vclusters.sh` also creates it if it is missing, so nothing breaks if you skip this block.)
 
 **Run:**
 
@@ -399,6 +405,7 @@ You do not need to run these now. Remember them. When you finish a session and w
 | `helm: ... timed out waiting for the condition` | Autopilot is adding nodes | Run `./scripts/35-vclusters.sh` again. It is safe to repeat |
 | `failed calling webhook ... context deadline exceeded` | The control plane cannot reach a webhook | Check that the firewall rule `agents-allow-control-plane-webhooks` exists: `gcloud compute firewall-rules list --filter=name~agents` |
 | `vc: command not found` | New shell | `source scripts/env.sh` |
+| `no such file or directory: ./scripts/35-vclusters.sh` | You are still in `infra/` from step 4 | `cd ..` and run it again. The scripts work from the repo root |
 | `vcluster: command not found` | PATH not set | `source scripts/env.sh` |
 | `kubectl get pods` is empty in dev | You are asking the host, not the vCluster | Use `vc dev kubectl get pods -A` |
 | The isolation test prints `REACHED` | Policy was not applied | `./scripts/35-vclusters.sh` again, then repeat the test |
@@ -584,7 +591,7 @@ helm upgrade -i cert-manager jetstack/cert-manager --version v1.21.3 \
 
 ```
 export KARGO_PASSWORD=$(openssl rand -base64 16 | tr -d '=+/' | cut -c1-16)
-export KARGO_HASH=$(python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())" "${KARGO_PASSWORD}" 2>/dev/null || (pip install --quiet --user bcrypt && python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())" "${KARGO_PASSWORD}"))
+export KARGO_HASH=$(python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())" "${KARGO_PASSWORD}" 2>/dev/null || (python3 -m pip install --quiet bcrypt && python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())" "${KARGO_PASSWORD}"))
 export KARGO_SIGNING_KEY=$(openssl rand -base64 29 | tr -d '=+/')
 echo "Kargo admin password: ${KARGO_PASSWORD}"
 ```
@@ -660,7 +667,7 @@ kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-passwor
 | Kargo: `no matches for kind "Certificate"` | cert-manager not ready | Wait for the cert-manager pods, then repeat the helm command |
 | Kargo: `failed calling webhook ... context deadline exceeded` | The firewall rule is missing | Check `gcloud compute firewall-rules list --filter=name~agents` and run Terraform again |
 | `helm pull ... 403` or `unauthorized` for the Kargo chart | The registry blocks anonymous pulls from your network | Run `helm registry logout ghcr.io` and try again |
-| `bcrypt` import error | The module was not installed | `pip install --user bcrypt` then repeat the hash command |
+| `bcrypt` import error | The module was not installed | `source scripts/env.sh`, then `python3 -m pip install bcrypt` and repeat the hash command |
 | Pods stay `Pending` for minutes | Autopilot is adding nodes | Wait. Check with `kubectl describe pod` |
 
 ## 9. Connect Git, Argo CD and Kargo, then deploy
@@ -803,7 +810,7 @@ kubectl -n argocd port-forward svc/argocd-server 8080:443
 kubectl -n kargo port-forward svc/kargo-api 8081:80
 ```
 
-Click **Web Preview** (top right of Cloud Shell), then **Change port**, enter 8080 or 8081. Argo CD login is `admin` with the password from `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Kargo login is `admin` with the password you wrote down.
+Click **Web Preview** (top right of Cloud Shell), then **Change port**, enter 8080 or 8081. On a laptop, open https://localhost:8080 (Argo CD, accept the self-signed certificate) or http://localhost:8081 (Kargo) instead. Argo CD login is `admin` with the password from `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Kargo login is `admin` with the password you wrote down.
 
 **If something goes wrong**
 

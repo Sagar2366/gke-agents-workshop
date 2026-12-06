@@ -116,6 +116,10 @@ resource "google_compute_firewall" "deny_all_ingress" {
 }
 
 # ---------- ONE host cluster. dev, test and prod are vClusters inside it (see vcluster/) ----------
+# Reviewed exception: the API endpoint stays public (IAM still required) because attendees connect from
+# Cloud Shell and laptops whose IPs change. For a real cluster, set master_authorized_networks_config
+# and enable_private_endpoint, and reach it through a bastion or Connect Gateway (see step 4).
+#trivy:ignore:GCP-0061
 resource "google_container_cluster" "platform" {
   name                = "agents-platform"
   location            = var.region

@@ -15,6 +15,9 @@ MODEL = os.getenv("MODEL_NAME", "gemini-3.8-flash")        # set MODEL_NAME to c
 GATEWAY_URL = os.getenv("GATEWAY_URL", "")                 # e.g. http://agentgateway-proxy.agentgateway-system.svc/v1/chat/completions
 MOCK = os.getenv("MOCK_LLM", "0") == "1"                   # lets you test locally without Google Cloud
 OTEL = os.getenv("OTEL_ENABLED", "0") == "1"
+# urlopen also accepts file:// and other schemes. Refuse to start unless the gateway URL is plain HTTP(S).
+if GATEWAY_URL and not GATEWAY_URL.lower().startswith(("http://", "https://")):
+    sys.exit(f"GATEWAY_URL must start with http:// or https://, got {GATEWAY_URL!r}")
 
 # ---- OpenTelemetry: spans go straight to Cloud Trace using the pod's Workload Identity ----
 tracer = None
@@ -97,7 +100,8 @@ def call_model(prompt: str):
     if GATEWAY_URL:
         body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request(GATEWAY_URL, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        # B310 reviewed: GATEWAY_URL is checked at startup to be http:// or https:// only
+        with urllib.request.urlopen(req, timeout=60) as resp:  # nosec B310
             j = json.loads(resp.read())
         return j["choices"][0]["message"]["content"], j["usage"]["prompt_tokens"], j["usage"]["completion_tokens"]
     r = client().models.generate_content(model=MODEL, contents=prompt)

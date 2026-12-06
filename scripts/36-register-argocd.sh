@@ -2,6 +2,7 @@
 # Registers each vCluster in Argo CD as a deployment target. Argo CD (on the host) talks to the vCluster API server
 # at https://<env>.vcluster-<env>.svc:443 with the vCluster's own client certificate. Safe to re-run.
 set -euo pipefail
+cd "$(dirname "$0")/.."   # run from anywhere: work from the repo root
 for E in dev test prod; do
   NS=vcluster-$E
   get() { kubectl -n "$NS" get secret "vc-$E" -o "jsonpath={.data.$1}"; }   # the values are already base64
