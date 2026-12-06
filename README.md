@@ -19,6 +19,7 @@ Open `codelab.html` in a browser to read the lab in the Google codelab style, or
 One private GKE Autopilot cluster, `agents-platform`. Inside it, three virtual clusters (dev, test, prod) run the same agent. Git is the source of truth, and nothing reaches the cluster except through Git.
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Google Sans, Roboto, Arial, sans-serif','fontSize':'14px','primaryColor':'#E8F0FE','primaryBorderColor':'#4285F4','primaryTextColor':'#3C4043','lineColor':'#5F6368','secondaryColor':'#F8F9FA','tertiaryColor':'#F8F9FA','clusterBkg':'#F8F9FA','clusterBorder':'#4285F4','edgeLabelBackground':'#FFFFFF'}}}%%
 flowchart LR
   subgraph GCP["Google Cloud project"]
     direction TB
@@ -50,6 +51,19 @@ flowchart LR
   VC -->|"logs, metrics, traces"| OBS
   OBS --> CA
   CA -.->|"diagnose and fix"| VC
+  classDef tool fill:#E8F0FE,stroke:#4285F4,stroke-width:2px,color:#185ABC
+  classDef svc fill:#FFFFFF,stroke:#4285F4,stroke-width:2px,color:#3C4043
+  classDef dev fill:#FFFFFF,stroke:#34A853,stroke-width:2px,color:#137333
+  classDef test fill:#FFFFFF,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef prod fill:#FFFFFF,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef gate fill:#FEF7E0,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef bad fill:#FCE8E6,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef good fill:#E6F4EA,stroke:#34A853,stroke-width:2px,color:#137333
+  class ARGO,KARGO,GW tool
+  class AR,VX,OBS,CA,GH svc
+  class DEV dev
+  class TEST test
+  class PROD prod
 ```
 
 The same picture as a drawn diagram: [`diagrams/architecture.svg`](diagrams/architecture.svg).
@@ -61,6 +75,7 @@ The same picture as a drawn diagram: [`diagrams/architecture.svg`](diagrams/arch
 ## How a change reaches production
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Google Sans, Roboto, Arial, sans-serif','fontSize':'14px','primaryColor':'#E8F0FE','primaryBorderColor':'#4285F4','primaryTextColor':'#3C4043','lineColor':'#5F6368','secondaryColor':'#F8F9FA','tertiaryColor':'#F8F9FA','clusterBkg':'#F8F9FA','clusterBorder':'#4285F4','edgeLabelBackground':'#FFFFFF'}}}%%
 flowchart LR
   A["Developer pushes code"] --> B["CI: gitleaks, semgrep,<br/>bandit, pip-audit, trivy, zizmor"]
   B --> C["Docker build"]
@@ -70,6 +85,19 @@ flowchart LR
   F -->|auto| G["dev"]
   G -->|auto| H["test"]
   H -->|"manual approval"| I["prod"]
+  classDef tool fill:#E8F0FE,stroke:#4285F4,stroke-width:2px,color:#185ABC
+  classDef svc fill:#FFFFFF,stroke:#4285F4,stroke-width:2px,color:#3C4043
+  classDef dev fill:#FFFFFF,stroke:#34A853,stroke-width:2px,color:#137333
+  classDef test fill:#FFFFFF,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef prod fill:#FFFFFF,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef gate fill:#FEF7E0,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef bad fill:#FCE8E6,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef good fill:#E6F4EA,stroke:#34A853,stroke-width:2px,color:#137333
+  class A,C,D,E svc
+  class B,F tool
+  class G dev
+  class H test
+  class I prod
 ```
 
 - CI has no long-lived cloud key. It signs in with GitHub OIDC and Workload Identity Federation.
@@ -107,11 +135,24 @@ Logs, metrics (Managed Prometheus and Grafana), traces (OpenTelemetry) and alert
 After the platform is running, you break the agent's permission on purpose. Cloud Assist does the Detect, Diagnose and Remediate work. You stay in control and check each change.
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Google Sans, Roboto, Arial, sans-serif','fontSize':'14px','primaryColor':'#E8F0FE','primaryBorderColor':'#4285F4','primaryTextColor':'#3C4043','lineColor':'#5F6368','secondaryColor':'#F8F9FA','tertiaryColor':'#F8F9FA','clusterBkg':'#F8F9FA','clusterBorder':'#4285F4','edgeLabelBackground':'#FFFFFF'}}}%%
 flowchart LR
   D1["Detect<br/>alert fires:<br/>PermissionDenied"] --> D2["Diagnose<br/>Cloud Assist<br/>investigation"]
   D2 --> D3["Remediate<br/>generate plan,<br/>review, run"]
   D3 --> D4["Prevent<br/>keep the alert,<br/>identity in code,<br/>post-deploy check"]
   D4 -.-> D1
+  classDef tool fill:#E8F0FE,stroke:#4285F4,stroke-width:2px,color:#185ABC
+  classDef svc fill:#FFFFFF,stroke:#4285F4,stroke-width:2px,color:#3C4043
+  classDef dev fill:#FFFFFF,stroke:#34A853,stroke-width:2px,color:#137333
+  classDef test fill:#FFFFFF,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef prod fill:#FFFFFF,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef gate fill:#FEF7E0,stroke:#F9AB00,stroke-width:2px,color:#B06000
+  classDef bad fill:#FCE8E6,stroke:#EA4335,stroke-width:2px,color:#C5221F
+  classDef good fill:#E6F4EA,stroke:#34A853,stroke-width:2px,color:#137333
+  class D1 bad
+  class D2 tool
+  class D3 gate
+  class D4 good
 ```
 
 ![SRE loop](diagrams/sre-loop.svg)
