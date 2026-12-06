@@ -104,9 +104,9 @@ flowchart LR
 - Argo CD pulls from the `stage/dev`, `stage/test` and `stage/prod` branches. Kargo moves a new image forward by committing to those branches.
 - Dev and test promote on their own. Prod needs a person to approve.
 
-| | |
-|---|---|
-| ![GitOps](diagrams/gitops.svg) | ![SDLC](diagrams/sdlc.svg) |
+![GitOps](diagrams/gitops.svg)
+
+![The SDLC with AI](diagrams/sdlc.svg)
 
 ---
 
