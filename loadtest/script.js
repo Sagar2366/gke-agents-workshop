@@ -10,7 +10,7 @@ export const options = {
     { duration: __ENV.HOLD || '3m', target: Number(__ENV.VUS || 5) },
     { duration: '30s', target: 0 },
   ],
-  thresholds: { http_req_failed: ['rate<0.05'], http_req_duration: ['p(95)<8000'] },
+  thresholds: { http_req_failed: ['rate<0.05'], http_req_duration: ['p(95)<20000'] },
 };
 
 export default function () {

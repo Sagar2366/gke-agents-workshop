@@ -101,7 +101,7 @@ Negative
 | KEDA | 2.21.1 |
 | Grafana chart (grafana-community) | 14.7.1 |
 | k6 | 2.4.0 |
-| Gateway API | v1.7.0 |
+| Gateway API | built into GKE (v1.6.0 on GKE 1.36) |
 | agentgateway | v1.8.1 |
 | Model | gemini-3.8-flash |
 
@@ -1080,6 +1080,9 @@ You can also jump here from a log line: in Logs Explorer, click a `request ok` l
 ## 13. Scale on the right signal with KEDA
 Duration: 0:15:00
 
+Negative
+: **Optional step.** If you are short on time, skip it: the CPU autoscaler from step 10 stays in place, and steps 14 to 21 work the same. Come back to it later to see the difference between scaling on CPU and scaling on real load.
+
 Stage: **Operate**
 
 **Why:** CPU is a weak signal for an agent, because it mostly waits for the model. The number of requests being handled right now (`agent_inflight_requests`) is the signal that matches the real load.
@@ -1126,7 +1129,7 @@ Duration: 0:12:00
 
 Stage: **Operate**
 
-**Why:** dashboards and autoscalers mean nothing without traffic. We use [Grafana k6](https://k6.io/), an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and **thresholds**: the test fails if more than 5 percent of requests fail or if the p95 time is over 8 seconds.
+**Why:** dashboards and autoscalers mean nothing without traffic. We use [Grafana k6](https://k6.io/), an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and **thresholds**: the test fails if more than 5 percent of requests fail or if the p95 time is over 20 seconds (a model call is slow: a typical answer takes 3 to 6 seconds, and the slowest 5% under load can take 15 or more).
 
 **What:** k6 runs as a Kubernetes Job inside the dev vCluster. So the traffic is real, in-cluster traffic that hits the Service, the same path any client uses. The Job runs as non-root with no ServiceAccount token.
 
@@ -1262,13 +1265,15 @@ Stage: **Secure**
 ### 16.1 Install Gateway API and agentgateway
 
 ```
-kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}'; echo
 helm upgrade -i agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds \
     --version v1.8.1 --namespace agentgateway-system --create-namespace
 helm upgrade -i agentgateway oci://cr.agentgateway.dev/charts/agentgateway \
     --version v1.8.1 --namespace agentgateway-system --wait --timeout 10m
 kubectl -n agentgateway-system get pods
 ```
+
+The first command only **checks** the Gateway API: GKE already includes it and keeps it up to date, so you do not install it yourself. It prints the version GKE provides, for example `v1.4.0`.
 
 **Verify:** the agentgateway controller pod is `Running`.
 
@@ -1341,7 +1346,8 @@ Negative
 
 | What you see | Why | Fix |
 |---|---|---|
-| `no matches for kind Gateway` | The Gateway API install did not finish | Repeat the first command in 16.1 |
+| `no matches for kind Gateway` | The Gateway API is not enabled on this cluster (Standard clusters) | `gcloud container clusters update agents-platform --location=${REGION} --gateway-api=standard` |
+| `Apply failed with 3 conflicts ... kube-addon-manager` | You tried to install the Gateway API, but GKE already manages it | Nothing to fix: skip that install, GKE's copy is used |
 | `helm ... failed to fetch` for `cr.agentgateway.dev` | Registry unreachable or wrong version | `helm show chart oci://cr.agentgateway.dev/charts/agentgateway --version v1.8.1` to test |
 | Gateway not programmed | Controller not ready | `kubectl -n agentgateway-system logs deploy/agentgateway` and wait |
 | `403 ... aiplatform` from the gateway | The proxy ServiceAccount has no role | Fix the name and run `./scripts/40-identity.sh` (see the note in 16.2) |

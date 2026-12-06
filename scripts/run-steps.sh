@@ -122,26 +122,27 @@ s13() {
 s14() {
   step "14. Load with k6 (Job inside the dev vCluster)"
   vcq dev kubectl -n agents delete job --all >/dev/null
-  J=$(k6_job 3m); [ -n "$J" ] || diag "could not create the k6 Job"
-  ok "started $J: 5 virtual users, 30s ramp, 3m steady, 30s down"
-  EXTRA_DIAG="echo '## k6 job'; vcq dev kubectl -n agents describe job $J | tail -12; echo '## k6 pod'; vcq dev kubectl -n agents get pods -l job-name=$J -o wide; vcq dev kubectl -n agents logs job/$J --tail=30"
-  running() { vcq dev kubectl -n agents get pods -l job-name="$J" -o jsonpath='{.items[0].status.phase}' | grep -qE 'Running|Succeeded'; }
+  HOLD=${K6_HOLD:-30s}   # quick check by default; the codelab run uses 3m (K6_HOLD=3m ./scripts/run-steps.sh 14)
+  J=$(k6_job "$HOLD"); [ -n "$J" ] || diag "could not create the k6 Job"
+  ok "started $J: 5 virtual users, 30s ramp, $HOLD steady, 30s down"
+  # checks use the host view (pods appear in vcluster-dev as <name>-x-agents-x-dev): fast and reliable
+  K6POD() { kubectl -n vcluster-dev get pods --no-headers 2>/dev/null | awk -v j="$J-" 'index($1,j)==1{print $1; exit}'; }
+  K6PHASE() { local p; p=$(K6POD); [ -n "$p" ] && kubectl -n vcluster-dev get pod "$p" -o jsonpath='{.status.phase}' 2>/dev/null; }
+  EXTRA_DIAG='echo "## k6 pod (host view)"; kubectl -n vcluster-dev get pods | grep -E "k6|NAME"; P=$(K6POD); [ -n "$P" ] && kubectl -n vcluster-dev describe pod "$P" | tail -6 && kubectl -n vcluster-dev logs "$P" --tail=25'
+  running() { K6PHASE | grep -qE 'Running|Succeeded|Failed'; }
   wait_for 180 "k6 pod starts" running || diag "the k6 pod did not start"
-  ok "k6 is running"
-  info "watching replicas for about 4 minutes (KEDA scales on requests in flight)"
-  MAXR=1; END=$((SECONDS+300))
+  ok "k6 is running ($(K6POD))"
+  agents() { kubectl -n vcluster-dev get pods --no-headers 2>/dev/null | grep -c '^triage-agent-.*-x-agents-x-dev .* Running'; }
+  info "watching agent replicas until k6 ends"
+  MAXR=1; END=$((SECONDS+600))
   while [ $SECONDS -lt $END ]; do
-    R=$(vcq dev kubectl -n agents get deploy triage-agent -o jsonpath='{.status.replicas}' | tail -1)
-    [ "${R:-0}" -gt "$MAXR" ] 2>/dev/null && { MAXR=$R; info "replicas now $R"; }
-    P=$(vcq dev kubectl -n agents get job "$J" -o jsonpath='{.status.succeeded}{.status.failed}' | tail -1)
-    [ -n "$P" ] && break; sleep 15
+    R=$(agents); [ "${R:-0}" -gt "$MAXR" ] 2>/dev/null && { MAXR=$R; info "agent replicas now $R"; }
+    K6PHASE | grep -qE 'Succeeded|Failed' && break; sleep 10
   done
-  done_() { [ -n "$(vcq dev kubectl -n agents get job "$J" -o jsonpath='{.status.succeeded}{.status.failed}' | tail -1)" ]; }
-  wait_for 240 "k6 finishes" done_ || diag "k6 did not finish"
-  vcq dev kubectl -n agents logs "job/$J" | grep -E 'http_req_failed|http_req_duration|checks|THRESHOLDS|✓|✗' | head -12 | sed 's/^/       /'
-  [ "$(vcq dev kubectl -n agents get job "$J" -o jsonpath='{.status.succeeded}' | tail -1)" = 1 ] || diag "k6 thresholds failed (more than 5% errors or p95 over 8s)"
-  ok "k6 thresholds passed. Highest replica count seen: $MAXR"
-  [ "$MAXR" -gt 1 ] || echo "  note: no scale-up seen at 5 users. For a visible scale-up, run k6 with more users (codelab step 14 tip, VUS=10)."
+  kubectl -n vcluster-dev logs "$(K6POD)" 2>/dev/null | grep -E 'http_req_failed|http_req_duration|checks_succeeded|checks\.|THRESHOLDS|✓|✗' | head -12 | sed 's/^/       /'
+  [ "$(K6PHASE)" = Succeeded ] || diag "k6 did not pass its thresholds (more than 5% errors or p95 over 20s), or did not finish"
+  ok "k6 thresholds passed. Highest agent replica count seen: $MAXR"
+  [ "$MAXR" -gt 1 ] || echo "  note: no scale-up at 5 users with the CPU autoscaler: expected, the agent mostly waits for the model (that is the point of step 13)."
   EXTRA_DIAG=
 }
 s15() {
@@ -175,7 +176,13 @@ s15() {
 }
 s16() {
   step "16.1 Gateway API and agentgateway"
-  kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml >/dev/null || diag "Gateway API install failed"
+  # GKE ships the Gateway API and manages it (kube-addon-manager). Use it; install upstream only where it is missing.
+  if kubectl get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1; then
+    ok "Gateway API already provided by GKE ($(kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}'))"
+  else
+    kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml >/dev/null || diag "Gateway API install failed"
+    ok "Gateway API v1.7.0 installed"
+  fi
   helm upgrade -i agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds --version v1.8.1 \
     --namespace agentgateway-system --create-namespace >/dev/null || diag "agentgateway-crds install failed"
   info "installing agentgateway v1.8.1 (a few minutes)"

@@ -259,7 +259,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 <tr>
 <td>Gateway API</td>
-<td>v1.7.0</td>
+<td>built into GKE (v1.6.0 on GKE 1.36)</td>
 </tr>
 <tr>
 <td>agentgateway</td>
@@ -1377,7 +1377,9 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table>
-<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 12</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Scale on the right signal with KEDA" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Scale on the right signal with KEDA</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 12</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Scale on the right signal with KEDA" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Scale on the right signal with KEDA</h2><aside class="warning"><p><strong>Optional step.</strong> If you are short on time, skip it: the CPU autoscaler from step 10 stays in place, and steps 14 to 21 work the same. Come back to it later to see the difference between scaling on CPU and scaling on real load.</p></aside>
+
+<p>Stage: <strong>Operate</strong></p>
 <p><strong>Why:</strong> CPU is a weak signal for an agent, because it mostly waits for the model. The number of requests being handled right now (<code>agent_inflight_requests</code>) is the signal that matches the real load.</p>
 <p><strong>What:</strong> KEDA (Kubernetes Event-driven Autoscaling) reads a query from Prometheus and drives an HPA for you. We install it <strong>inside the dev vCluster</strong>, not on the host, so the other environments are not touched. It reaches the Prometheus frontend through a service that the vCluster copies in from the host (<code>frontend.default.svc</code>, set up in <code>vcluster/common.yaml</code>).</p>
 <p><strong>How:</strong></p>
@@ -1430,7 +1432,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 13</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Load with k6" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Load with k6</h2><p>Stage: <strong>Operate</strong></p>
-<p><strong>Why:</strong> dashboards and autoscalers mean nothing without traffic. We use <a href="https://k6.io/">Grafana k6</a>, an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and <strong>thresholds</strong>: the test fails if more than 5 percent of requests fail or if the p95 time is over 8 seconds.</p>
+<p><strong>Why:</strong> dashboards and autoscalers mean nothing without traffic. We use <a href="https://k6.io/">Grafana k6</a>, an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and <strong>thresholds</strong>: the test fails if more than 5 percent of requests fail or if the p95 time is over 20 seconds (a model call is slow: a typical answer takes 3 to 6 seconds, and the slowest 5% under load can take 15 or more).</p>
 <p><strong>What:</strong> k6 runs as a Kubernetes Job inside the dev vCluster. So the traffic is real, in-cluster traffic that hits the Service, the same path any client uses. The Job runs as non-root with no ServiceAccount token.</p>
 <p><strong>How:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">create</span> <span class="pln">configmap</span> <span class="pln">k6-script</span> <span class="pln">--from-file</span><span class="pln">=</span><span class="pln">loadtest/script.js</span>
@@ -1590,12 +1592,13 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>What:</strong> <a href="https://agentgateway.dev/">agentgateway</a> is an open-source proxy for AI traffic, built on the Kubernetes <strong>Gateway API</strong>. In this workshop it does three jobs: it holds the model identity, it limits tokens per minute, and it rejects prompts that contain card numbers.</p>
 <p><strong>How:</strong> four parts. First the Gateway API definitions, then agentgateway, then the gateway itself, then the rules.</p>
 <h3>16.1 Install Gateway API and agentgateway</h3>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">--server-side</span> <span class="pln">-f</span> <span class="pln">https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml</span>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">crd</span> <span class="pln">gateways.gateway.networking.k8s.io</span> <span class="pln">-o</span> <span class="pln">jsonpath</span><span class="pln">=</span><span class="str">&#x27;{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}&#x27;</span><span class="pln">;</span> <span class="kwd">echo</span>
 <span class="pln">helm</span> <span class="pln">upgrade</span> <span class="pln">-i</span> <span class="pln">agentgateway-crds</span> <span class="pln">oci://cr.agentgateway.dev/charts/agentgateway-crds</span> <span class="str">\
 </span>    <span class="pln">--version</span> <span class="pln">v1.8.1</span> <span class="pln">--namespace</span> <span class="pln">agentgateway-system</span> <span class="pln">--create-namespace</span>
 <span class="pln">helm</span> <span class="pln">upgrade</span> <span class="pln">-i</span> <span class="pln">agentgateway</span> <span class="pln">oci://cr.agentgateway.dev/charts/agentgateway</span> <span class="str">\
 </span>    <span class="pln">--version</span> <span class="pln">v1.8.1</span> <span class="pln">--namespace</span> <span class="pln">agentgateway-system</span> <span class="pln">--wait</span> <span class="pln">--timeout</span> <span class="pln">10m</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agentgateway-system</span> <span class="pln">get</span> <span class="pln">pods</span></code></pre></div>
+<p>The first command only <strong>checks</strong> the Gateway API: GKE already includes it and keeps it up to date, so you do not install it yourself. It prints the version GKE provides, for example <code>v1.4.0</code>.</p>
 <p><strong>Verify:</strong> the agentgateway controller pod is <code>Running</code>.</p>
 <h3>16.2 Create the gateway and the model route</h3>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">gateway/10-gateway.yaml</span>
@@ -1641,8 +1644,13 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <tbody>
 <tr>
 <td><code>no matches for kind Gateway</code></td>
-<td>The Gateway API install did not finish</td>
-<td>Repeat the first command in 16.1</td>
+<td>The Gateway API is not enabled on this cluster (Standard clusters)</td>
+<td><code>gcloud container clusters update agents-platform --location=${REGION} --gateway-api=standard</code></td>
+</tr>
+<tr>
+<td><code>Apply failed with 3 conflicts ... kube-addon-manager</code></td>
+<td>You tried to install the Gateway API, but GKE already manages it</td>
+<td>Nothing to fix: skip that install, GKE's copy is used</td>
 </tr>
 <tr>
 <td><code>helm ... failed to fetch</code> for <code>cr.agentgateway.dev</code></td>
