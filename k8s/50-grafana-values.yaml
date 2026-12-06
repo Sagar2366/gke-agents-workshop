@@ -1,4 +1,4 @@
-# Helm values for the grafana/grafana chart (host, namespace monitoring). The only data source is Managed Prometheus via the GMP frontend.
+# Helm values for the grafana-community/grafana chart (host, namespace monitoring). The only data source is Managed Prometheus via the GMP frontend.
 # The admin password is NOT here: it comes from the Secret "grafana-admin", created by the codelab with a random value.
 admin:
   existingSecret: grafana-admin

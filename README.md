@@ -174,7 +174,7 @@ All versions are pinned so the lab behaves the same on every run.
 | Progressive delivery | Kargo | 1.12.8 |
 | Certificates | cert-manager | v1.21.3 |
 | Autoscaling | HPA and KEDA | KEDA 2.21.1 |
-| Dashboards | Grafana (Helm chart) | 10.5.15 |
+| Dashboards | Grafana (community Helm chart) | 14.7.1 (Grafana 13.3) |
 | Load test | k6 | 2.4.0 |
 | Gateway | Gateway API and agentgateway | v1.7.0 and v1.8.1 |
 | Model | Gemini on Vertex AI | `gemini-3.8-flash` |

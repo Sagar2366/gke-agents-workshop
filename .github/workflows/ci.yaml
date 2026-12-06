@@ -23,7 +23,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with: {fetch-depth: 0, persist-credentials: false}
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-      with: {python-version: "3.12"}
+      with: {python-version: "3.15"}
     - name: Secrets in code and history (gitleaks)
       run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact
     - name: Insecure code patterns (semgrep)
@@ -59,7 +59,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with: {persist-credentials: false}
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-      with: {python-version: "3.12"}
+      with: {python-version: "3.15"}
     - run: |
         pip install zizmor
         zizmor --min-severity medium .github/workflows

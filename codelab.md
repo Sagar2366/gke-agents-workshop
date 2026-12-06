@@ -99,7 +99,7 @@ Negative
 | Kargo | 1.12.8 |
 | cert-manager | v1.21.3 |
 | KEDA | 2.21.1 |
-| Grafana chart | 10.5.15 |
+| Grafana chart (grafana-community) | 14.7.1 |
 | k6 | 2.4.0 |
 | Gateway API | v1.7.0 |
 | agentgateway | v1.8.1 |
@@ -381,7 +381,7 @@ It allows traffic into an environment only from the same namespace, from Argo CD
 **Verify the isolation.** This starts a throwaway pod in dev and tries to reach the prod vCluster API. It must time out.
 
 ```
-kubectl -n vcluster-dev run nettest --rm -i --restart=Never --image=busybox:1.37 -- \
+kubectl -n vcluster-dev run nettest --rm -i --restart=Never --image=busybox:1.38 -- \
     sh -c 'wget -T 5 -qO- https://prod.vcluster-prod.svc:443 && echo REACHED || echo BLOCKED'
 ```
 
@@ -577,8 +577,12 @@ Positive
 helm repo add jetstack https://charts.jetstack.io
 helm repo update
 helm upgrade -i cert-manager jetstack/cert-manager --version v1.21.3 \
-    --namespace cert-manager --create-namespace --set crds.enabled=true --wait --timeout 10m
+    --namespace cert-manager --create-namespace --set crds.enabled=true \
+    --set global.leaderElection.namespace=cert-manager --wait --timeout 10m
 ```
+
+Positive
+: `global.leaderElection.namespace=cert-manager` matters on Autopilot. By default cert-manager keeps its leader lock in `kube-system`, which Autopilot does not let workloads write to. Then the CA injector never starts work, the webhook has no trusted certificate, and the install hangs on `x509: certificate signed by unknown authority`.
 
 **Verify:** `kubectl -n cert-manager get pods` shows three pods `Running`.
 
@@ -646,9 +650,9 @@ You already installed this in step 5. Managed Prometheus (Google Managed Service
 kubectl -n monitoring create secret generic grafana-admin \
     --from-literal=admin-user=admin \
     --from-literal=admin-password="$(openssl rand -base64 16 | tr -d '=+/')"
-helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add grafana-community https://grafana-community.github.io/helm-charts
 helm repo update
-helm upgrade -i grafana grafana/grafana --version 10.5.15 \
+helm upgrade -i grafana grafana-community/grafana --version 14.7.1 \
     --namespace monitoring -f k8s/50-grafana-values.yaml --wait --timeout 10m
 ```
 
@@ -665,6 +669,7 @@ kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-passwor
 | What you see | Why | Fix |
 |---|---|---|
 | `The CustomResourceDefinition ... is invalid: metadata.annotations: Too long` | `--server-side` missing | Repeat the Argo CD apply with `--server-side` |
+| cert-manager install hangs, `startupapicheck` restarts with `x509: certificate signed by unknown authority` | The leader lock is in `kube-system`, which Autopilot blocks | Repeat the cert-manager `helm upgrade` with `--set global.leaderElection.namespace=cert-manager` |
 | Kargo: `no matches for kind "Certificate"` | cert-manager not ready | Wait for the cert-manager pods, then repeat the helm command |
 | Kargo: `failed calling webhook ... context deadline exceeded` | The firewall rule is missing | Check `gcloud compute firewall-rules list --filter=name~agents` and run Terraform again |
 | `helm pull ... 403` or `unauthorized` for the Kargo chart | The registry blocks anonymous pulls from your network | Run `helm registry logout ghcr.io` and try again |
@@ -783,7 +788,7 @@ vc dev kubectl -n agents get pods
 You should see `triage-agent-...` `Running`. Now ask it a question, from inside the dev vCluster:
 
 ```
-vc dev kubectl -n agents run curl --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+vc dev kubectl -n agents run curl --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' \
     -d '{"question":"Where is my order A-1001?"}'
 ```
@@ -926,7 +931,7 @@ Stage: **Operate**
 
 ```
 for i in 1 2 3; do
-  vc dev kubectl -n agents run curl-$i --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+  vc dev kubectl -n agents run curl-$i --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' \
     -d '{"question":"Where is my order A-1001?"}' >/dev/null
 done
@@ -1137,7 +1142,7 @@ Negative
 The gateway has a card-number rule. First a normal question, then one with a fake card number.
 
 ```
-vc dev kubectl -n agents run gwtest --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+vc dev kubectl -n agents run gwtest --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s http://agentgateway-proxy.default.svc/v1/chat/completions -H 'Content-Type: application/json' \
     -d '{"model":"gemini-3.8-flash","messages":[{"role":"user","content":"Say hello in five words"}]}'
 ```
@@ -1145,7 +1150,7 @@ vc dev kubectl -n agents run gwtest --rm -i --restart=Never --image=curlimages/c
 **Verify:** a JSON reply with `choices`.
 
 ```
-vc dev kubectl -n agents run gwtest2 --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+vc dev kubectl -n agents run gwtest2 --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s http://agentgateway-proxy.default.svc/v1/chat/completions -H 'Content-Type: application/json' \
     -d '{"model":"gemini-3.8-flash","messages":[{"role":"user","content":"My card is 4111 1111 1111 1111"}]}'
 ```
@@ -1169,7 +1174,7 @@ Ask a question as in step 9.5 and check again that there is an `answer`.
 ```
 ./scripts/20-break.sh
 sleep 90
-vc dev kubectl -n agents run curl-gw --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+vc dev kubectl -n agents run curl-gw --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' -d '{"question":"Where is my order A-1001?"}'
 ./scripts/21-fix.sh
 ```
@@ -1336,7 +1341,7 @@ Cloud Assist writes the fix. You read it, then approve it.
 Wait one to two minutes. Then check that requests work again:
 
 ```
-vc dev kubectl -n agents run curl-fix --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+vc dev kubectl -n agents run curl-fix --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
     curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' -d '{"question":"Where is my order A-1001?"}'
 ```
 
