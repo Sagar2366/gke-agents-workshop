@@ -480,6 +480,7 @@ Dependabot (`.github/dependabot.yml`) opens pull requests every week for new ver
 |---|---|---|
 | No **ci** workflow in Actions, or a banner about workflows | Workflows are disabled in a fork | Click **I understand my workflows, enable them** |
 | `workload_identity ... Unable to acquire impersonated credentials` | A variable is wrong or empty, or the run is not on `main` | Check the four variables. Run the workflow on branch `main` |
+| `Permission 'iam.serviceAccounts.getAccessToken' denied` in the auth step | The service account binding does not match your token (for example after a custom OIDC `sub` format) | Pull the latest `infra/main.tf`, which binds on the repository name, and run `terraform apply` again |
 | `denied: Permission artifactregistry.repositories.uploadArtifacts` | Wrong `CI_SERVICE_ACCOUNT` | Copy the value again from the Terraform output |
 | scan-code fails on a finding | The scanner found something real | Read the job log. For this workshop code there should be none. If a new base image added one, rerun later or set the finding aside with a reviewed ignore file |
 | Trivy fails on an HIGH finding in the base image | A new CVE since the pinned image | Update the base image tag in `agent/Dockerfile` to the newest patch and push |

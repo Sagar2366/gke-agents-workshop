@@ -692,6 +692,11 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Check the four variables. Run the workflow on branch <code>main</code></td>
 </tr>
 <tr>
+<td><code>Permission 'iam.serviceAccounts.getAccessToken' denied</code> in the auth step</td>
+<td>The service account binding does not match your token (for example after a custom OIDC <code>sub</code> format)</td>
+<td>Pull the latest <code>infra/main.tf</code>, which binds on the repository name, and run <code>terraform apply</code> again</td>
+</tr>
+<tr>
 <td><code>denied: Permission artifactregistry.repositories.uploadArtifacts</code></td>
 <td>Wrong <code>CI_SERVICE_ACCOUNT</code></td>
 <td>Copy the value again from the Terraform output</td>

@@ -163,9 +163,12 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   attribute_mapping = {
     "google.subject"       = "assertion.sub"
     "attribute.repository" = "assertion.repository"
+    "attribute.ref"        = "assertion.ref"
   }
-  # Tokens from any other repository are rejected before IAM is even asked
-  attribute_condition = "assertion.repository == \"${var.github_repo}\""
+  # Tokens from any other repository, or from any branch but main, are rejected before IAM is even asked.
+  # The check uses the repository and ref claims, not "sub", because GitHub lets a repo or org customise
+  # the format of "sub", and a binding on the exact sub string then silently stops matching.
+  attribute_condition = "assertion.repository == \"${var.github_repo}\" && assertion.ref == \"refs/heads/main\""
   oidc { issuer_uri = "https://token.actions.githubusercontent.com" }
 }
 
@@ -174,11 +177,11 @@ resource "google_service_account" "ci" {
   display_name = "GitHub Actions image builder"
 }
 
-# Only the main branch of your fork can become this service account
+# Only your fork can become this service account (and the provider above already limits it to main)
 resource "google_service_account_iam_member" "ci_wif" {
   service_account_id = google_service_account.ci.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/subject/repo:${var.github_repo}:ref:refs/heads/main"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repo}"
 }
 
 # ...and it can write to one repository, nothing else
