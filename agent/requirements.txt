@@ -1,4 +1,4 @@
-fastapi==0.162.*
+fastapi==0.165.*
 uvicorn[standard]==0.54.*
 google-genai>=1.0
 prometheus-client==0.26.*
