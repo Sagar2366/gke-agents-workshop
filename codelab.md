@@ -157,12 +157,35 @@ Stage: **Code**
 
 [Cloud Shell](https://cloud.google.com/shell/docs) is a terminal in your browser. It already has `gcloud`, `kubectl`, `helm`, `git`, `terraform` and `docker`. It stays in your account, so nothing is installed on your laptop.
 
+### Optional: use your own laptop instead of Cloud Shell
+
+Skip this if you use Cloud Shell: it already has everything. On a Mac or a Linux laptop, do this once:
+
+**1. Install the tools.** On macOS with [Homebrew](https://brew.sh):
+
+```
+brew install --cask gcloud-cli
+brew install kubernetes-cli helm hashicorp/tap/terraform
+gcloud components install gke-gcloud-auth-plugin
+```
+
+**2. Sign in twice.** The first is for `gcloud` and `kubectl`. The second is for Terraform and Python (Cloud Shell does this one for you):
+
+```
+gcloud auth login
+gcloud auth application-default login
+```
+
+**3. Clone the repository wherever you like.** Where this lab says `~/gke-agents-workshop`, use your folder instead.
+
+**4. Where the lab says Web Preview,** open `http://localhost:<port>` in your browser instead (for example `http://localhost:8080`).
+
+Python needs nothing extra: `scripts/env.sh` sets it up, see the **Python** note below.
+
 ### Open it and clone your fork
 
 1. In the Cloud Console click **Activate Cloud Shell** (the `>_` icon, top right). Click **Continue** if asked.
 
-Positive
-: **Running from your laptop instead of Cloud Shell (macOS or Linux).** Install the tools once. On macOS: `brew install --cask gcloud-cli`, then `brew install kubernetes-cli helm hashicorp/tap/terraform`, then `gcloud components install gke-gcloud-auth-plugin`. Then sign in twice: `gcloud auth login` (for gcloud and kubectl) and `gcloud auth application-default login` (for Terraform and Python, which Cloud Shell does for you). Clone wherever you like and use that folder wherever this lab says `~/gke-agents-workshop`. `scripts/env.sh` creates a Python virtualenv in `~/.venvs/gke-workshop` on first run, because Homebrew Python does not allow `pip install --user`. Where the lab says **Web Preview**, open `http://localhost:<port>` in your browser instead.
 
 **Run:** replace the two values in capitals, then run the block. Use your own GitHub user name.
 

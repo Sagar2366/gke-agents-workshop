@@ -288,12 +288,22 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <h3>Checkpoint</h3>
 <p>You have: a project ID, Owner access, enough quota, a public fork with workflows enabled, and a token that is open in a text editor.</p></div></div></google-codelab-step><google-codelab-step label="Cloud Shell, the code and the model" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Cloud Shell, the code and the model</h2><p>Stage: <strong>Code</strong></p>
 <p><a href="https://cloud.google.com/shell/docs">Cloud Shell</a> is a terminal in your browser. It already has <code>gcloud</code>, <code>kubectl</code>, <code>helm</code>, <code>git</code>, <code>terraform</code> and <code>docker</code>. It stays in your account, so nothing is installed on your laptop.</p>
+<h3>Optional: use your own laptop instead of Cloud Shell</h3>
+<p>Skip this if you use Cloud Shell: it already has everything. On a Mac or a Linux laptop, do this once:</p>
+<p><strong>1. Install the tools.</strong> On macOS with <a href="https://brew.sh">Homebrew</a>:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">brew</span> <span class="pln">install</span> <span class="pln">--cask</span> <span class="pln">gcloud-cli</span>
+<span class="pln">brew</span> <span class="pln">install</span> <span class="pln">kubernetes-cli</span> <span class="pln">helm</span> <span class="pln">hashicorp/tap/terraform</span>
+<span class="pln">gcloud</span> <span class="pln">components</span> <span class="pln">install</span> <span class="pln">gke-gcloud-auth-plugin</span></code></pre></div>
+<p><strong>2. Sign in twice.</strong> The first is for <code>gcloud</code> and <code>kubectl</code>. The second is for Terraform and Python (Cloud Shell does this one for you):</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">auth</span> <span class="pln">login</span>
+<span class="pln">gcloud</span> <span class="pln">auth</span> <span class="pln">application-default</span> <span class="pln">login</span></code></pre></div>
+<p><strong>3. Clone the repository wherever you like.</strong> Where this lab says <code>~/gke-agents-workshop</code>, use your folder instead.</p>
+<p><strong>4. Where the lab says Web Preview,</strong> open <code>http://localhost:&lt;port&gt;</code> in your browser instead (for example <code>http://localhost:8080</code>).</p>
+<p>Python needs nothing extra: <code>scripts/env.sh</code> sets it up, see the <strong>Python</strong> note below.</p>
 <h3>Open it and clone your fork</h3>
 <ol>
 <li>In the Cloud Console click <strong>Activate Cloud Shell</strong> (the <code>&gt;_</code> icon, top right). Click <strong>Continue</strong> if asked.</li>
 </ol>
-<aside class="special"><p><strong>Running from your laptop instead of Cloud Shell (macOS or Linux).</strong> Install the tools once. On macOS: <code>brew install --cask gcloud-cli</code>, then <code>brew install kubernetes-cli helm hashicorp/tap/terraform</code>, then <code>gcloud components install gke-gcloud-auth-plugin</code>. Then sign in twice: <code>gcloud auth login</code> (for gcloud and kubectl) and <code>gcloud auth application-default login</code> (for Terraform and Python, which Cloud Shell does for you). Clone wherever you like and use that folder wherever this lab says <code>~/gke-agents-workshop</code>. <code>scripts/env.sh</code> creates a Python virtualenv in <code>~/.venvs/gke-workshop</code> on first run, because Homebrew Python does not allow <code>pip install --user</code>. Where the lab says <strong>Web Preview</strong>, open <code>http://localhost:&lt;port&gt;</code> in your browser instead.</p></aside>
-
 <p><strong>Run:</strong> replace the two values in capitals, then run the block. Use your own GitHub user name.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">export</span> <span class="pln">PROJECT_ID</span><span class="pln">=</span><span class="pln">YOUR_PROJECT_ID</span>
 <span class="kwd">export</span> <span class="pln">GIT_USER</span><span class="pln">=</span><span class="pln">YOUR_GITHUB_USER</span>
