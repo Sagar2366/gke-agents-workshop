@@ -3,5 +3,5 @@ uvicorn[standard]==0.54.*
 google-genai>=1.0
 prometheus-client==0.26.*
 opentelemetry-sdk>=1.27
-opentelemetry-exporter-gcp-trace>=1.7
+opentelemetry-exporter-gcp-trace>=1.15.0
 opentelemetry-instrumentation-fastapi>=0.48b0
