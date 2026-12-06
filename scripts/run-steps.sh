@@ -13,7 +13,8 @@ ok()   { printf '  \033[32mOK\033[0m   %s\n' "$*"; }
 info() { printf '  ...  %s\n' "$*"; }
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 todo() { printf '  \033[33mYOU\033[0m  %s\n' "$*"; }
-pause(){ printf '  \033[33m>>>\033[0m  %s  [press Enter] ' "$*"; read -r _; }
+pause(){ if [ "${AUTO:-}" = 1 ]; then printf '  (unattended, skipped)  %s\n' "$*"; return; fi
+         printf '  \033[33m>>>\033[0m  %s  [press Enter] ' "$*"; read -r _; }
 # vc without the logo and connection chatter
 vcq()  { vc "$@" 2>/dev/null | perl -CS -ne 'print unless /[\x{2800}-\x{28FF}]/ || /^\d\d:\d\d:\d\d (done|info|warn) / || /^\s*$/'; }
 diag() {
@@ -224,6 +225,7 @@ s17() {
   todo "run it (Path A: Run. Path B: paste in this terminal's other tab)"
   has_binding() { [ -n "$(gcloud projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' \
     --filter='bindings.members~vcluster-dev/sa/triage-agent AND bindings.role=roles/aiplatform.user' --format='value(bindings.members)' 2>/dev/null)" ]; }
+  [ "${AUTO:-}" = 1 ] && { info "unattended run: applying the fix with ./scripts/21-fix.sh (live, Cloud Assist writes it)"; ./scripts/21-fix.sh >/dev/null; }
   echo "  waiting for the binding to come back (checks every 15s; type f + Enter to use ./scripts/21-fix.sh instead)"
   until has_binding; do
     if read -r -t 15 K && [ "$K" = f ]; then ./scripts/21-fix.sh; fi
