@@ -26,7 +26,7 @@ spec:
         namespace: agents
       ignoreDifferences:           # KEDA / the HPA own the replica count, Argo CD must not fight them
       - {group: apps, kind: Deployment, jsonPointers: [/spec/replicas]}
-      - group: apps                 # step 17 sets GATEWAY_URL by hand to try the gateway; do not revert it
+      - group: apps                 # step 16 sets GATEWAY_URL by hand to try the gateway; do not revert it
         kind: Deployment
         jqPathExpressions: ['.spec.template.spec.containers[].env[] | select(.name == "GATEWAY_URL")']
       syncPolicy:

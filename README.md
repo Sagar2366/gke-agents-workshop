@@ -1,20 +1,232 @@
 # Shipping, Observing and Operating AI Agents on GKE
-Workshop repo for Cloud Community Day Pune. The full lab is 23 steps. The step timings add up to about 5.5 hours if one person does everything, so it is not a 90-minute lab (see `docs/run-of-show.md`).
 
-- `codelab.html`: the lab as a Google-codelab-style page (built from `codelab.md` with `python3 build_codelab.py`)
-- `codelab.md`: the source of the lab. Start here
-- `docs/run-of-show.md`: how to run it as a workshop, with honest timings
-- `infra/`: Terraform (also works with OpenTofu): network, firewall, private Autopilot cluster, registry, identities
-- `vcluster/`: values for the dev, test and prod vClusters, and the isolation policy
-- `.github/`: the secure CI pipeline and Dependabot
-- `agent/`: the agent (FastAPI, Gemini on Vertex AI, Prometheus metrics, OpenTelemetry traces)
-- `gitops/`, `argocd/`, `kargo/`: the delivery path (Argo CD ApplicationSet, Kargo Warehouse and Stages)
-- `k8s/`: HPA, KEDA, Managed Prometheus, Grafana values
-- `loadtest/`: k6 script and Job
-- `monitoring/`: Cloud Monitoring alert policies
-- `gateway/`: agentgateway (backend, route, token limit, prompt guard)
-- `kagent/`: the SRE helper agent
-- `scripts/`: env, vClusters, Argo registration, identity, render, promote, break, fix, clean up
-- `diagrams/`: SVG diagrams used in the lab
+A hands-on codelab for **Cloud Community Day Pune**. You take a small AI agent from a Dockerfile to production on Google Kubernetes Engine, watch it, break it on purpose, and then let Gemini Cloud Assist help you find and fix the cause.
 
-Before use: replace `YOUR-GITHUB-USER` in the `codelab.md` feedback link, and run the whole lab once on a clean project. It has not been run against a real GCP project. Items that depend on tool versions are listed at the end of the build notes in the conversation, and each step has a troubleshooting table.
+![Level](https://img.shields.io/badge/level-intermediate-blue)
+![Steps](https://img.shields.io/badge/steps-22-informational)
+![Platform](https://img.shields.io/badge/GKE-Autopilot%20private-4285F4)
+![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20OpenTofu-7B42BC)
+![Security](https://img.shields.io/badge/security-least%20privilege-success)
+
+**Track:** AI, Gemini and agents. **Audience:** SREs, platform and DevOps engineers. **Style:** every command is copy and paste, every step ends with a Verify block, and the lead SRE (you) explains why, not only what.
+
+Open `codelab.html` in a browser to read the lab in the Google codelab style, or read `codelab.md` on GitHub.
+
+---
+
+## What you build
+
+One private GKE Autopilot cluster, `agents-platform`. Inside it, three virtual clusters (dev, test, prod) run the same agent. Git is the source of truth, and nothing reaches the cluster except through Git.
+
+```mermaid
+flowchart LR
+  subgraph GCP["Google Cloud project"]
+    direction TB
+    AR["Artifact Registry<br/>signed images"]
+    VX["Vertex AI<br/>Gemini"]
+    OBS["Cloud Logging, Monitoring,<br/>Trace and Managed Prometheus"]
+    CA["Gemini Cloud Assist"]
+    subgraph GKE["GKE Autopilot private cluster: agents-platform"]
+      direction TB
+      ARGO["Argo CD"]
+      KARGO["Kargo"]
+      GW["agentgateway"]
+      subgraph VC["vClusters"]
+        direction LR
+        DEV["dev"]
+        TEST["test"]
+        PROD["prod"]
+      end
+    end
+  end
+  GH["GitHub<br/>code and CI"]
+  GH -->|"build, scan, sign, push"| AR
+  GH -->|"stage branches"| ARGO
+  KARGO -->|"promote"| GH
+  ARGO --> VC
+  AR -->|"pull by digest"| VC
+  VC -->|"via gateway"| GW
+  GW -->|"Workload Identity"| VX
+  VC -->|"logs, metrics, traces"| OBS
+  OBS --> CA
+  CA -.->|"diagnose and fix"| VC
+```
+
+The same picture as a drawn diagram: [`diagrams/architecture.svg`](diagrams/architecture.svg).
+
+![Architecture](diagrams/architecture.svg)
+
+---
+
+## How a change reaches production
+
+```mermaid
+flowchart LR
+  A["Developer pushes code"] --> B["CI: gitleaks, semgrep,<br/>bandit, pip-audit, trivy, zizmor"]
+  B --> C["Docker build"]
+  C --> D["Push to Artifact Registry<br/>GitHub OIDC, no keys"]
+  D --> E["cosign keyless sign<br/>by digest"]
+  E --> F["Kargo Warehouse<br/>sees new image"]
+  F -->|auto| G["dev"]
+  G -->|auto| H["test"]
+  H -->|"manual approval"| I["prod"]
+```
+
+- CI has no long-lived cloud key. It signs in with GitHub OIDC and Workload Identity Federation.
+- Argo CD pulls from the `stage/dev`, `stage/test` and `stage/prod` branches. Kargo moves a new image forward by committing to those branches.
+- Dev and test promote on their own. Prod needs a person to approve.
+
+| | |
+|---|---|
+| ![GitOps](diagrams/gitops.svg) | ![SDLC](diagrams/sdlc.svg) |
+
+---
+
+## How the agent gets its identity
+
+The image holds no API key. Each environment has its own Kubernetes service account, mapped to a Google principal with only two roles: `aiplatform.user` and `cloudtrace.agent`.
+
+![Identity](diagrams/identity.svg)
+
+## How the agent reaches the model
+
+All model calls go through **agentgateway**, so token limits and prompt guards live in one place.
+
+![Gateway](diagrams/gateway.svg)
+
+## What you can see
+
+Logs, metrics (Managed Prometheus and Grafana), traces (OpenTelemetry) and alerts. KEDA scales on a real signal, and k6 creates the load.
+
+![Observe](diagrams/observe.svg)
+
+---
+
+## The incident loop with Gemini Cloud Assist
+
+After the platform is running, you break the agent's permission on purpose. Cloud Assist does the Detect, Diagnose and Remediate work. You stay in control and check each change.
+
+```mermaid
+flowchart LR
+  D1["Detect<br/>alert fires:<br/>PermissionDenied"] --> D2["Diagnose<br/>Cloud Assist<br/>investigation"]
+  D2 --> D3["Remediate<br/>generate plan,<br/>review, run"]
+  D3 --> D4["Prevent<br/>keep the alert,<br/>identity in code,<br/>post-deploy check"]
+  D4 -.-> D1
+```
+
+![SRE loop](diagrams/sre-loop.svg)
+
+> **Access note.** Since April 10, 2026, creating Cloud Assist investigations needs Premium Support or access from your Google account team. If **Create** is blocked in your project, use Path B in steps 18 and 19 (the Cloud Assist chat panel). It gives the same diagnosis and the same fix command.
+
+---
+
+## Tools and versions
+
+All versions are pinned so the lab behaves the same on every run.
+
+| Area | Tool | Version |
+|---|---|---|
+| Cluster | GKE Autopilot, private nodes, Cloud NAT | managed |
+| Virtual clusters | vCluster | 0.38.0 |
+| Infrastructure as code | Terraform (OpenTofu compatible) | 1.9 or newer, google provider 8.x |
+| GitOps | Argo CD | v3.6.4 |
+| Progressive delivery | Kargo | 1.12.8 |
+| Certificates | cert-manager | v1.21.3 |
+| Autoscaling | HPA and KEDA | KEDA 2.21.1 |
+| Dashboards | Grafana (Helm chart) | 10.5.15 |
+| Load test | k6 | 2.4.0 |
+| Gateway | Gateway API and agentgateway | v1.7.0 and v1.8.1 |
+| Model | Gemini on Vertex AI | `gemini-3.8-flash` |
+| AI-assisted ops | Gemini Cloud Assist | investigations and chat |
+
+---
+
+## The 22 steps
+
+| Part | Steps |
+|---|---|
+| Set up | 1 Introduction, 2 Project setup, 3 Cloud Shell, the code and the model |
+| Platform | 4 Terraform, 5 vClusters, 6 Secure pipeline, 7 Identity, 8 Install platform tools |
+| Deliver | 9 Git, Argo CD and Kargo, 10 HPA |
+| Observe and scale | 11 Logs and metrics, 12 Traces, 13 KEDA, 14 k6, 15 Dashboards and alerts |
+| AI platform | 16 agentgateway |
+| Operate | 17 Gemini Cloud Assist, 18 Break it: Detect and Diagnose, 19 Remediate and Prevent |
+| Wrap up | 20 Security review, 21 Clean up, 22 Congratulations |
+
+**Time.** The step times add up to about **5.5 hours (329 minutes)** for one person. You can split it in two sittings: steps 1 to 9, then steps 10 to 21.
+
+---
+
+## Quick start
+
+You need a Google Cloud project with billing, Owner on that project, and a GitHub account. Everything runs from Google Cloud Shell.
+
+1. Fork this repository on GitHub and keep the name `gke-agents-workshop`.
+2. Open Cloud Shell and clone your fork.
+3. Set your two values and load the environment:
+
+```bash
+cd ~/gke-agents-workshop
+export PROJECT_ID="your-project-id"
+export GIT_USER="your-github-username"
+source scripts/env.sh
+```
+
+4. Follow `codelab.html` from step 2. Each step has the exact commands and a Verify block.
+
+Cloud Shell can restart. Run `cd ~/gke-agents-workshop && source scripts/env.sh` and carry on.
+
+## Cost and clean up
+
+The lab is built to be cheap: one Autopilot cluster, small requests, no GPUs, and a cleanup step. Always finish with step 21, the clean-up.
+
+```bash
+./scripts/99-cleanup.sh
+```
+
+Use a new project for this lab. Do not run it in a project that holds real workloads.
+
+## Security by design
+
+- Private cluster, custom VPC, Cloud NAT, logged deny-all ingress firewall.
+- No keys: Workload Identity for the agent, GitHub OIDC for CI.
+- Least privilege: the agent has two roles, CI signs in with OIDC and is limited to the image registry, and Cloud Assist gets the investigation roles listed in step 3.
+- Supply chain: secret scan, SAST, dependency audit, image scan, workflow audit, keyless signing by digest.
+- Network policy on the agent, token limits and prompt guard at the gateway.
+
+Step 20 is a full security review table.
+
+---
+
+## Repository layout
+
+```text
+gke-agents-workshop/
+├── codelab.md             the lab source (start here)
+├── codelab.html           the built lab, Google codelab style
+├── codelab.css / .js      theme and behaviour (do not edit)
+├── build_codelab.py       builds codelab.html from codelab.md
+├── infra/                 Terraform: network, firewall, cluster, registry, identities
+├── vcluster/              dev, test, prod values and isolation policy
+├── .github/               secure CI workflow and Dependabot
+├── agent/                 the agent: FastAPI, Gemini, metrics, traces
+├── gitops/  argocd/  kargo/   delivery path
+├── k8s/                   HPA, KEDA, Managed Prometheus, Grafana values
+├── loadtest/              k6 script and Job
+├── monitoring/            Cloud Monitoring alert policies
+├── gateway/               agentgateway backend, route, limits, guard
+├── scripts/               env, vClusters, identity, render, promote, break, fix, clean up
+└── diagrams/              SVG diagrams used in the lab
+```
+
+## Rebuild the codelab page
+
+```bash
+python3 build_codelab.py
+```
+
+This reads `codelab.md` and writes `codelab.html`. Edit the markdown, never the HTML.
+
+## Author
+
+Sagar Utekar, SRE. Issues and feedback are welcome in this repository.

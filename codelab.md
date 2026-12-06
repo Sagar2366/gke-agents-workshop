@@ -1,9 +1,9 @@
-summary: Build, ship, observe and operate an AI agent on one GKE Autopilot cluster with three vClusters (dev, test, prod). Terraform, a secure CI pipeline, Argo CD, Kargo, Prometheus, Grafana, OpenTelemetry, KEDA, k6, agentgateway, kagent and Gemini Cloud Assist, with every command copy-paste and least privilege at every stage
+summary: Build, ship, observe and operate an AI agent on one GKE Autopilot cluster with three vClusters (dev, test, prod). Terraform, a secure CI pipeline, Argo CD, Kargo, Prometheus, Grafana, OpenTelemetry, KEDA, k6, agentgateway and Gemini Cloud Assist, with every command copy-paste and least privilege at every stage
 id: shipping-observing-operating-ai-agents-gke
 categories: GKE, Gemini, Observability
 environments: Web
-status: Draft
-feedback link: https://github.com/YOUR-GITHUB-USER/gke-agents-workshop/issues
+status: Published
+feedback link: https://github.com/Sagar2366/gke-agents-workshop/issues
 authors: Sagar Utekar
 
 # Shipping, Observing and Operating AI Agents on GKE
@@ -26,7 +26,7 @@ In this workshop you act as the lead SRE who puts a support-triage agent into pr
 
 ### How long does this take
 
-Be honest with yourself: this is a full end-to-end build, not a quick demo. Plan for about 4.5 hours when you work alone, or 90 minutes for a guided session where the facilitator has already prepared the cloud project and you run the steps marked **Core**. The step durations below add up to the longer figure.
+This is a full end-to-end build, not a quick demo. The step times add up to about 5.5 hours, so plan for that, or split it into two sittings: steps 1 to 9 (platform and delivery), then steps 10 to 21 (observe, scale, secure and operate). You can stop at the end of any step. Come back with `cd ~/gke-agents-workshop && source scripts/env.sh`. The cluster keeps using credits while you wait, so do the clean-up in step 21 when you finish.
 
 ### What you build
 
@@ -37,7 +37,7 @@ There is **one** GKE Autopilot cluster. Dev, test and prod are three **vClusters
 Why this design: credits are limited. Three real clusters means three control planes, three copies of Argo CD, Prometheus and Grafana, and three sets of nodes. One cluster with three vClusters means one copy of the tools and only the nodes your pods really use. Resource quotas on each vCluster act as a hard cost cap, and you can pause a vCluster you are not using.
 
 Negative
-: A vCluster is **not** a hard security boundary. All three environments share the same nodes and the same Google Cloud project. For a real production system, use a separate cluster, or a separate project, for prod. Step 21 says exactly what the vCluster does and does not protect.
+: A vCluster is **not** a hard security boundary. All three environments share the same nodes and the same Google Cloud project. For a real production system, use a separate cluster, or a separate project, for prod. Step 20 says exactly what the vCluster does and does not protect.
 
 ### The tool map: what each tool is for
 
@@ -57,7 +57,6 @@ Every tool in this workshop has one job. If you cannot say what a tool does and 
 | KEDA | Scale on the right signal | Scales the agent on requests in flight, not CPU | Dev vCluster |
 | k6 | Repeatable load | Sends steady traffic so the dashboards have something to show | Dev vCluster |
 | agentgateway | One door to the model | Holds the model credentials, limits tokens, blocks bad prompts | Host cluster |
-| kagent | An agent as a Kubernetes resource | Runs a read-only SRE helper | Host cluster |
 | Gemini Cloud Assist | The incident responder | Finds the root cause from the alert, writes the fix, and you approve it | Google Cloud console |
 
 ### The SDLC is still here
@@ -74,7 +73,7 @@ Even with AI helping at every stage, you still plan, code, build, test, deploy a
 - How to give each environment its own keyless identity with the minimum permissions
 - How to see the agent with logs, metrics, traces, Grafana and alerts
 - How to scale it with an HPA and KEDA, and test it with k6
-- How to put agentgateway in front of the model, and run kagent
+- How to put agentgateway in front of the model, with a token budget and a prompt guard
 - How to let Gemini Cloud Assist run Detect, Diagnose, Remediate and Prevent on a real failure
 
 ### Prerequisites
@@ -85,10 +84,10 @@ Even with AI helping at every stage, you still plan, code, build, test, deploy a
 - A browser. You use Cloud Shell, so nothing is installed on your laptop
 
 Negative
-: This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 22.
+: This workshop creates billable resources: a GKE Autopilot cluster, a Cloud NAT gateway, one internal load balancer and Gemini calls. With the vCluster design it fits in a small credit budget, but only if you do the clean-up in step 21.
 
 Negative
-: Tools like Kargo, agentgateway and kagent change quickly. The versions in this codelab are pinned on purpose. Do not change them in the middle of the workshop.
+: Tools like Kargo and agentgateway change quickly. The versions in this codelab are pinned on purpose. Do not change them in the middle of the workshop.
 
 ### Versions used
 
@@ -104,7 +103,6 @@ Negative
 | k6 | 2.4.0 |
 | Gateway API | v1.7.0 |
 | agentgateway | v1.8.1 |
-| kagent | v1.0.1 |
 | Model | gemini-3.8-flash |
 
 ## 2. Project setup
@@ -210,7 +208,7 @@ gcloud services enable aiplatform.googleapis.com
 
 ### Turn on Gemini Cloud Assist
 
-Gemini Cloud Assist runs the incident in steps 18 to 20: it detects from the alert, finds the root cause, fixes it and helps you prevent it. Switch it on now so it is ready.
+Gemini Cloud Assist runs the incident in steps 17 to 19: it detects from the alert, finds the root cause, fixes it and helps you prevent it. Switch it on now so it is ready.
 
 **Run:**
 
@@ -226,14 +224,14 @@ done
 ```
 
 Positive
-: Cloud Assist acts with your own permissions, not more. That is why the roles above are the only extra ones it needs. Creating investigations needs Premium Support or access from your Google account team (Google rule since April 10, 2026). Step 18 shows how to check, and what to do if you do not have it.
+: Cloud Assist acts with your own permissions, not more. That is why the roles above are the only extra ones it needs. Creating investigations needs Premium Support or access from your Google account team (Google rule since April 10, 2026). Step 17 shows how to check, and what to do if you do not have it.
 
 **If something goes wrong**
 
 | What you see | Why | Fix |
 |---|---|---|
 | `PROJECT_ID: unbound variable` or empty values | Cloud Shell restarted | `cd ~/gke-agents-workshop && source scripts/env.sh` |
-| `model not found` or `not allowed` | The model is not available to your project | Run `./scripts/05-check-model.sh <another-model-name>` with a Gemini model your project can use. Then use that name wherever the text says `gemini-3.8-flash` (in `gitops/base/deployment.yaml`, `gateway/20-vertex-backend.yaml` and `kagent/10-modelconfig-and-agent.yaml`) |
+| `model not found` or `not allowed` | The model is not available to your project | Run `./scripts/05-check-model.sh <another-model-name>` with a Gemini model your project can use. Then use that name wherever the text says `gemini-3.8-flash` (in `gitops/base/deployment.yaml` and `gateway/20-vertex-backend.yaml`) |
 | `Permission denied` on `gcloud services enable` | You are not Owner | Ask for Owner, or use a sandbox project |
 | `403 ... aiplatform` | The API is still starting | Wait one minute and run the check again |
 
@@ -502,7 +500,7 @@ The agent calls Gemini. It must prove who it is, and you must control what it ma
 | CI builder | GitHub Actions | Push images | `artifactregistry.writer` on one repository |
 | Kargo | host namespace `kargo` | Read images | `artifactregistry.reader` on one repository |
 
-Nobody has `Editor`, `Owner` or a JSON key. Each environment has its own identity, so you can remove dev's access without touching prod, and you will do exactly that in step 19.
+Nobody has `Editor`, `Owner` or a JSON key. Each environment has its own identity, so you can remove dev's access without touching prod, and you will do exactly that in step 18.
 
 ### How the bindings work
 
@@ -1057,7 +1055,7 @@ Change `vcluster-dev` to `vcluster-prod` to see prod. One Grafana serves every e
 An alert should say what is **wrong for users**, not just that something changed. We create two:
 
 - **Error ratio above 5 percent for 2 minutes** (a metric alert, from Prometheus)
-- **PermissionDenied in logs** (a log alert, which catches the exact failure you cause in step 19)
+- **PermissionDenied in logs** (a log alert, which catches the exact failure you cause in step 18)
 
 **Run:**
 
@@ -1158,7 +1156,7 @@ vc dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s
 
 Ask a question as in step 9.5 and check again that there is an `answer`.
 
-**Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 19):
+**Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 18):
 
 ```
 ./scripts/20-break.sh
@@ -1169,7 +1167,7 @@ vc dev kubectl -n agents run curl-gw --rm -i --restart=Never --image=curlimages/
 ```
 
 Negative
-: This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 19, because step 19 expects a clean break. For step 19 you remove the gateway setting again, see there.
+: This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 18, because step 18 expects a clean break. For step 18 you remove the gateway setting again, see there.
 
 **If something goes wrong**
 
@@ -1182,59 +1180,12 @@ Negative
 | `Could not resolve host agentgateway-proxy.default.svc` | The service copy into the vCluster is missing | `vc dev kubectl get svc -n default`. Check `replicateServices` and run `./scripts/35-vclusters.sh` |
 | Gateway has no IP | Internal load balancer not yet ready | Wait two minutes. `kubectl -n agentgateway-system get svc` |
 
-## 17. An SRE assistant: kagent
-Duration: 0:15:00
-
-Stage: **Operate**
-
-**Why:** at 2 a.m. the first questions are always the same: which pods are unhealthy, what do the events say, what do the logs say. An agent can answer those and save minutes.
-
-**What:** [kagent](https://kagent.dev/) runs AI agents as Kubernetes resources. Our agent, `sre-helper`, has four read-only tools: get resources, get pod logs, get events, describe. Its model calls go through the gateway from step 16, so it needs no model identity of its own. It is read-only. It cannot change anything.
-
-**How:**
-
-```
-helm upgrade -i kagent-crds oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds \
-    --version 1.0.1 --namespace kagent --create-namespace
-kubectl -n kagent create secret generic kagent-gateway-key --from-literal=OPENAI_API_KEY=not-used-the-gateway-ignores-it
-helm upgrade -i kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent \
-    --version 1.0.1 --namespace kagent \
-    --set providers.default=openAI \
-    --set providers.openAI.apiKey=not-used-the-gateway-ignores-it \
-    --wait --timeout 10m
-kubectl apply -f kagent/10-modelconfig-and-agent.yaml
-kubectl -n kagent get agents,modelconfigs
-```
-
-**Verify:** the agent `sre-helper` shows `ACCEPTED True`.
-
-Ask it something in the kagent UI. This is optional but it is the easiest way to chat with the agent. Port-forward it, then use Web Preview on port 8082:
-
-```
-kubectl -n kagent get pods
-kubectl -n kagent port-forward svc/kagent-ui 8082:8080
-```
-
-In the UI choose `sre-helper` and ask: *Are the triage-agent pods healthy in vcluster-dev?*
-
-Negative
-: kagent's tool server ServiceAccount may read more than you want. The chart gives it cluster-wide read access. Look at it with `kubectl get clusterrole | grep kagent`. Keep the agent read-only, and in real life narrow the role to the namespaces you need. Also note: it can see secrets only if the role allows it. Check before you use it on prod.
-
-**If something goes wrong**
-
-| What you see | Why | Fix |
-|---|---|---|
-| Agent not accepted: `ModelConfig not found` | Applied in the wrong order | Apply `kagent/10-modelconfig-and-agent.yaml` again |
-| Agent answers with an auth error | The gateway is not reachable from the `kagent` namespace | `kubectl -n kagent run t --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- curl -s http://agentgateway-proxy.agentgateway-system.svc/v1/chat/completions` should return a JSON error, not a timeout |
-| Helm value not found | Chart values differ for this version | `helm show values oci://ghcr.io/kagent-dev/kagent/helm/kagent --version 1.0.1 \| head -60` and adjust the `--set` names |
-| Pod `Pending` | Autopilot scaling | Wait |
-
-## 18. Gemini Cloud Assist
+## 17. Gemini Cloud Assist
 Duration: 0:10:00
 
 Stage: **Operate**
 
-**Why:** in steps 19 and 20 Gemini Cloud Assist runs the incident for you. It starts from the alert, reads the logs, metrics and configuration, tells you the root cause, writes the fix and runs it after you approve. You do not read logs by hand and you do not type the fix. This step gets it ready and shows you what normal looks like.
+**Why:** in steps 18 and 19 Gemini Cloud Assist runs the incident for you. It starts from the alert, reads the logs, metrics and configuration, tells you the root cause, writes the fix and runs it after you approve. You do not read logs by hand and you do not type the fix. This step gets it ready and shows you what normal looks like.
 
 **What:** Gemini Cloud Assist is a Google Cloud service in the console. It has two parts you use:
 
@@ -1249,13 +1200,13 @@ Stage: **Operate**
 2. Ask two questions now, while everything is healthy, so you know what normal looks like:
    - *What GKE clusters do I have in this project and are they healthy?*
    - *Show me the error rate for the workload triage-agent in the last hour.*
-3. Check that you can create investigations. Open [the Investigations page](https://console.cloud.google.com/troubleshooting/investigations/list) and click **Create**. If the form opens, you have access. Close it, you create the real one in step 19.
+3. Check that you can create investigations. Open [the Investigations page](https://console.cloud.google.com/troubleshooting/investigations/list) and click **Create**. If the form opens, you have access. Close it, you create the real one in step 18.
 
 Negative
-: Google changed the rule on April 10, 2026. Creating and running investigations is only for projects with a Premium Support contract, or where your account team gave you access. If **Create** is blocked, use Path B in steps 19 and 20. It uses only the chat panel, which all users have.
+: Google changed the rule on April 10, 2026. Creating and running investigations is only for projects with a Premium Support contract, or where your account team gave you access. If **Create** is blocked, use Path B in steps 18 and 19. It uses only the chat panel, which all users have.
 
 Negative
-: Cloud Assist reads your logs and resource data. Do not use it in a project that has real customer data unless your policy allows it. Its answers can differ between runs. Read what it says, and check it, before you run anything. Step 19 shows the check.
+: Cloud Assist reads your logs and resource data. Do not use it in a project that has real customer data unless your policy allows it. Its answers can differ between runs. Read what it says, and check it, before you run anything. Step 18 shows the check.
 
 **Verify:** the chat panel answers both questions, and the Investigations page opens.
 
@@ -1264,11 +1215,11 @@ Negative
 | What you see | Why | Fix |
 |---|---|---|
 | No Cloud Assist button | API or role missing | Run the step 3 block again, then reload the console |
-| **Create** on the Investigations page is blocked, or says you have no access | No Premium Support and no account-team access | Use Path B (chat panel) in steps 19 and 20 |
+| **Create** on the Investigations page is blocked, or says you have no access | No Premium Support and no account-team access | Use Path B (chat panel) in steps 18 and 19 |
 | Permission error on **Create** | Missing role | `roles/geminicloudassist.investigationCreator`, step 3 |
 | Not available in your organization | Admin policy | Use a personal project |
 
-## 19. Break it: Detect and Diagnose
+## 18. Break it: Detect and Diagnose
 Duration: 0:20:00
 
 Stage: **Operate**
@@ -1277,7 +1228,7 @@ Stage: **Operate**
 
 Now a real incident. You will cause it. Then Gemini Cloud Assist does the work: **Detect, Diagnose, Remediate, Prevent**. You are the approver. The failure is a classic one: the identity lost a permission.
 
-There are two paths. Use **Path A** if step 18 let you create an investigation. Use **Path B** if it did not. Both end in the same fix.
+There are two paths. Use **Path A** if step 17 let you create an investigation. Use **Path B** if it did not. Both end in the same fix.
 
 ### Set up
 
@@ -1352,7 +1303,7 @@ An empty result confirms Cloud Assist is right. The permission is gone.
 | The investigation names another cause | Results can differ between runs, or the time range is wrong | Click **Edit**, set the start time to when you ran `20-break.sh`, and run it again |
 | Prod also fails | Something else is wrong | `vc prod kubectl -n agents get pods` and check that prod's binding in step 7 is untouched |
 
-## 20. Remediate and Prevent
+## 19. Remediate and Prevent
 Duration: 0:12:00
 
 Stage: **Operate**
@@ -1387,7 +1338,7 @@ Negative
 : Cloud Assist might suggest something too wide, such as `roles/aiplatform.admin`, `roles/editor` or `roles/owner`. Do not run it. Ask: *Use the smallest role that has aiplatform.endpoints.predict.* This is the habit that keeps the project safe.
 
 Negative
-: **Last resort.** If Cloud Assist is not available at all, restore the permission with the script and carry on: `./scripts/21-fix.sh`. You can also ask the `sre-helper` agent from step 17 for a diagnosis. This is the only manual path in the workshop.
+: **Last resort.** If Cloud Assist is not available at all, restore the permission with the script and carry on: `./scripts/21-fix.sh`. This is the only manual path in the workshop.
 
 ### Prevent
 
@@ -1412,7 +1363,7 @@ Positive
 
 Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.
 
-## 21. Security review
+## 20. Security review
 Duration: 0:20:00
 
 Stage: **Secure**
@@ -1452,7 +1403,6 @@ There are exactly three secrets in this workshop, and none of them is a cloud ke
 | Argo CD | Make clusters match Git | Check that what is in Git is correct |
 | Kargo | Move one tested image forward | Test it. The tests are your job |
 | agentgateway | Limit tokens, block patterns | Understand meaning. A regex for card numbers misses a card number written in words |
-| kagent | Read and explain | Be right. It can be wrong |
 | Cloud Assist | Find the cause, write the fix, run it after you approve | Be right or narrow. Check the cause with a command and read the role before you click Run |
 | vCluster | Separate APIs, quotas, names | Separate nodes or the Google project |
 
@@ -1479,7 +1429,7 @@ gcloud projects get-iam-policy ${PROJECT_ID} --flatten="bindings[].members" \
 
 **Verify:** the last command lists only people, no service account, with Owner or Editor.
 
-## 22. Clean up
+## 21. Clean up
 Duration: 0:10:00
 
 Stage: **Operate**
@@ -1525,7 +1475,7 @@ Negative
 | Terraform says `deletion_protection` | Protection is on | It is off in this code. Check `infra/main.tf` for `deletion_protection = false` |
 | The script cannot reach the cluster | Credentials expired | Run `$(cd infra && terraform output -raw get_credentials)` and try again |
 
-## 23. Congratulations
+## 22. Congratulations
 Duration: 0:03:00
 
 You took an agent from a Dockerfile to production, and ran it like an SRE.
@@ -1539,7 +1489,7 @@ You took an agent from a Dockerfile to production, and ran it like an SRE.
 - Keyless, per-environment identities with the minimum permissions
 - Logs, metrics, traces, a dashboard and alerts
 - An HPA, KEDA and k6 for scaling you can prove
-- A gateway that holds the model identity and the rules, and a read-only AI helper
+- A gateway that holds the model identity and the rules
 - A real incident, from detect to prevent
 
 ### The checklist: shipping, observing and operating an AI agent on GKE
@@ -1570,7 +1520,7 @@ Keep this. Use it for the next agent you put into production.
 - Scale on requests in flight, not only CPU
 - You have run a load test, and you know where it breaks
 - You have practised Detect, Diagnose, Remediate and Prevent on a safe failure
-- AI suggestions (Cloud Assist, kagent) are checked with a command, and the role in every fix is read, before you act
+- AI suggestions from Cloud Assist are checked with a command, and the role in every fix is read, before you act
 - You know how to pause or destroy the environment, and who does it
 
 ### Learn more
@@ -1581,6 +1531,6 @@ Keep this. Use it for the next agent you put into production.
 - [Argo CD](https://argo-cd.readthedocs.io/) and [Kargo](https://docs.kargo.io/)
 - [Google Managed Service for Prometheus](https://cloud.google.com/stackdriver/docs/managed-prometheus)
 - [KEDA](https://keda.sh/docs/), [Grafana k6](https://grafana.com/docs/k6/latest/), [OpenTelemetry](https://opentelemetry.io/docs/)
-- [agentgateway](https://agentgateway.dev/docs/) and [kagent](https://kagent.dev/docs)
+- [agentgateway](https://agentgateway.dev/docs/)
 - [Gemini Cloud Assist](https://cloud.google.com/cloud-assist/overview), [investigations](https://cloud.google.com/cloud-assist/investigations) and [IAM requirements](https://cloud.google.com/cloud-assist/iam-requirements)
 - [OpenTofu](https://opentofu.org/docs/)

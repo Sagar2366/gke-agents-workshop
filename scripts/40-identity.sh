@@ -17,7 +17,7 @@ done
 
 # Platform identities on the HOST (one role each, nothing else):
 #  - the Prometheus frontend only reads metrics
-#  - the gateway is the ONLY thing that may call Vertex AI on behalf of kagent
+#  - the gateway is the ONLY thing that may call Vertex AI on behalf of the agents
 for B in "ns/monitoring/sa/gmp-frontend roles/monitoring.viewer" "ns/agentgateway-system/sa/agentgateway-proxy roles/aiplatform.user"; do
   set -- $B
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="principal://iam.googleapis.com/$POOL/subject/$1" --role="$2" --condition=None --quiet >/dev/null
