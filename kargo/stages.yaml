@@ -43,7 +43,7 @@ spec:
       - name: triage-agent-${{ vars.stage }}
         sources:
         - repoURL: ${{ vars.gitRepo }}
-          desiredCommitFromStep: commit
+          desiredRevision: ${{ task.outputs.commit.commit }}   # the commit the git-commit step (as: commit) just made
 ---
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Stage
