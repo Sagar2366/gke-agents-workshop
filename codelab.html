@@ -303,6 +303,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="kwd">source</span> <span class="pln">scripts/env.sh</span></code></pre></div>
 <p><strong>Verify:</strong> the last line printed should look like this, with your own values:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">Project</span> <span class="pln">my-project</span> <span class="pln">(</span><span class="lit">123456789012</span><span class="pln">)</span><span class="pln">,</span> <span class="pln">region</span> <span class="pln">us-central1,</span> <span class="pln">repo</span> <span class="pln">my-user/gke-agents-workshop</span></code></pre></div>
+<p><strong>Python.</strong> The first time, <code>env.sh</code> also prints <code>Creating Python virtualenv ~/.venvs/gke-workshop (first run only)</code>. A <em>virtual environment</em> is a private folder for the few Python packages this lab needs (the Gemini SDK and <code>bcrypt</code>), so nothing is installed into your system Python. <code>env.sh</code> switches it on in every new tab, so you never activate it by hand. If you already work in your own virtual environment, activate it before <code>source scripts/env.sh</code> and the lab uses yours.</p>
 <p><code>scripts/env.sh</code> saves your values to <code>~/.workshop-env</code>. In any new Cloud Shell tab, or after a restart, run <code>cd ~/gke-agents-workshop &amp;&amp; source scripts/env.sh</code>. It also defines the helper <code>vc</code>, which you use to run a command inside a vCluster, for example <code>vc dev kubectl get pods -A</code>.</p>
 <h3>Install the vCluster command line tool</h3>
 <p><strong>Run:</strong></p>
@@ -351,6 +352,16 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>PROJECT_ID: unbound variable</code> or empty values</td>
 <td>Cloud Shell restarted</td>
 <td><code>cd ~/gke-agents-workshop &amp;&amp; source scripts/env.sh</code></td>
+</tr>
+<tr>
+<td><code>No module named venv</code> or <code>ensurepip is not available</code></td>
+<td>Linux laptop without the venv package</td>
+<td><code>sudo apt install python3-venv</code> (Debian or Ubuntu), then <code>source scripts/env.sh</code> again</td>
+</tr>
+<tr>
+<td><code>externally-managed-environment</code> from <code>pip</code></td>
+<td><code>pip</code> ran outside the lab's virtual environment</td>
+<td><code>source scripts/env.sh</code> in this tab, then repeat the command</td>
 </tr>
 <tr>
 <td><code>model not found</code> or <code>not allowed</code></td>

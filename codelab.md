@@ -181,6 +181,8 @@ source scripts/env.sh
 Project my-project (123456789012), region us-central1, repo my-user/gke-agents-workshop
 ```
 
+**Python.** The first time, `env.sh` also prints `Creating Python virtualenv ~/.venvs/gke-workshop (first run only)`. A *virtual environment* is a private folder for the few Python packages this lab needs (the Gemini SDK and `bcrypt`), so nothing is installed into your system Python. `env.sh` switches it on in every new tab, so you never activate it by hand. If you already work in your own virtual environment, activate it before `source scripts/env.sh` and the lab uses yours.
+
 `scripts/env.sh` saves your values to `~/.workshop-env`. In any new Cloud Shell tab, or after a restart, run `cd ~/gke-agents-workshop && source scripts/env.sh`. It also defines the helper `vc`, which you use to run a command inside a vCluster, for example `vc dev kubectl get pods -A`.
 
 ### Install the vCluster command line tool
@@ -247,6 +249,8 @@ Positive
 | What you see | Why | Fix |
 |---|---|---|
 | `PROJECT_ID: unbound variable` or empty values | Cloud Shell restarted | `cd ~/gke-agents-workshop && source scripts/env.sh` |
+| `No module named venv` or `ensurepip is not available` | Linux laptop without the venv package | `sudo apt install python3-venv` (Debian or Ubuntu), then `source scripts/env.sh` again |
+| `externally-managed-environment` from `pip` | `pip` ran outside the lab's virtual environment | `source scripts/env.sh` in this tab, then repeat the command |
 | `model not found` or `not allowed` | The model is not available to your project | Run `./scripts/05-check-model.sh <another-model-name>` with a Gemini model your project can use. Then use that name wherever the text says `gemini-3.8-flash` (in `gitops/base/deployment.yaml` and `gateway/20-vertex-backend.yaml`) |
 | `Permission denied` on `gcloud services enable` | You are not Owner | Ask for Owner, or use a sandbox project |
 | `403 ... aiplatform` | The API is still starting | Wait one minute and run the check again |
