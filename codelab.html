@@ -1359,8 +1359,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 12</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Dashboards and alerts" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Dashboards and alerts</h2><p>Stage: <strong>Operate</strong></p>
 <h3>Grafana</h3>
-<p>Open <strong>Grafana</strong> (port 3000 from step 8.7). If the tunnel is closed, run <code>./scripts/open-uis.sh</code> again.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">port-forward</span> <span class="pln">svc/grafana</span> <span class="lit">3000</span><span class="pln">:80</span></code></pre></div>
+<p>Open <strong>Grafana</strong> (port 3000 from step 8.7). If the page does not load, run <code>./scripts/open-uis.sh</code> again.</p>
 <p>Log in as <code>admin</code> with the password that <code>./scripts/open-uis.sh</code> printed.</p>
 <p><strong>Fast way: import the ready dashboard.</strong></p>
 <ol>
@@ -1628,10 +1627,11 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>Start steady traffic in a <strong>separate terminal tab</strong> and leave it running: one question every two seconds for 15 minutes. Each line shows <code>ok</code> or the HTTP error, so you see the moment it breaks.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span>
 <span class="pln">./scripts/traffic.sh</span> <span class="lit">900</span></code></pre></div>
+<p>Every line in that tab must say <code>ok</code>. If you did 14.4 a few minutes ago, the permission it restored may still be on its way (IAM changes take 1 to 7 minutes): wait until the lines say <code>ok</code> before you break anything.</p>
 <p>Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard <strong>Triage agent</strong> (step 13) next to this page: <strong>Requests by status</strong> shows only <code>ok</code>.</p>
 <h3>Break it</h3>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/20-break.sh</span></code></pre></div>
-<p>This removes <code>aiplatform.user</code> from the <strong>dev</strong> agent. Prod and test are untouched, because each environment has its own identity. IAM changes take one to two minutes to apply. Do not look at the script output for the cause. That is the job of Cloud Assist.</p>
+<p>This removes <code>aiplatform.user</code> from the <strong>dev</strong> agent. Prod and test are untouched, because each environment has its own identity. IAM changes take 1 to 7 minutes to apply: watch the traffic tab, the lines change from <code>ok</code> to <code>HTTP 502</code> when it lands. Do not look at the script output for the cause. That is the job of Cloud Assist.</p>
 <h3>Detect</h3>
 <p>The alert finds the problem for you. Wait three to five minutes.</p>
 <ol>
@@ -1716,9 +1716,9 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li>Do the same three checks as above.</li>
 <li>Copy the command into Cloud Shell and run it.</li>
 </ol>
-<p>Wait one to two minutes. Then check that requests work again:</p>
+<p>Wait 1 to 7 minutes: in the traffic tab the lines go from <code>HTTP 502</code> back to <code>ok</code> when the fix lands. Then check once more:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span></code></pre></div>
-<p><strong>Verify:</strong> an <code>answer</code> in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself.</p>
+<p><strong>Verify:</strong> an <code>answer</code> in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself a few minutes later. Stop the traffic tab with <strong>Ctrl+C</strong>.</p>
 <aside class="warning"><p>Cloud Assist might suggest something too wide, such as <code>roles/aiplatform.admin</code>, <code>roles/editor</code> or <code>roles/owner</code>. Do not run it. Ask: <em>Use the smallest role that has aiplatform.endpoints.predict.</em> This is the habit that keeps the project safe.</p></aside>
 
 <aside class="warning"><p><strong>Last resort.</strong> If Cloud Assist is not available at all, restore the permission with the script and carry on: <code>./scripts/21-fix.sh</code>. This is the only manual path in the workshop.</p></aside>

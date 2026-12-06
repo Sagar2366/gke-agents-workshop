@@ -198,7 +198,7 @@ s16() {
   ok "dev agent calls Gemini directly again, and answers"
   ./scripts/traffic.sh 900 > /tmp/traffic.log 2>&1 &
   TRAFFIC=$!; ok "steady traffic: one question every 2s for 15 minutes (log: tail -f /tmp/traffic.log)"
-  info "one minute of healthy traffic"; sleep 60
+  info "20 seconds of healthy traffic"; sleep 20
   step "16. Break it"
   BROKE=$(date -u +%H:%M:%SZ); ./scripts/20-break.sh
   failing() { read -r n c <<<"$(ask_dev 1)"; [ "$c" = 502 ]; }

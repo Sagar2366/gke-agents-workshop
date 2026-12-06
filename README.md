@@ -10,7 +10,9 @@ A hands-on codelab for **Cloud Community Day Pune**. You take a small AI agent f
 
 **Track:** AI, Gemini and agents. **Audience:** SREs, platform and DevOps engineers. **Style:** every command is copy and paste, every step ends with a Verify block, and the lead SRE (you) explains why, not only what.
 
-Open `codelab.html` in a browser to read the lab in the Google codelab style, or read `codelab.md` on GitHub.
+**Start here: [sagar2366.github.io/gke-agents-workshop](https://sagar2366.github.io/gke-agents-workshop/)** (the lab in the Google codelab style). You can also read `codelab.md` on GitHub.
+
+<img src="diagrams/codelab-qr.png" alt="QR code for the codelab" width="160">
 
 ---
 

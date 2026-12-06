@@ -1080,11 +1080,7 @@ Stage: **Operate**
 
 ### Grafana
 
-Open **Grafana** (port 3000 from step 8.7). If the tunnel is closed, run `./scripts/open-uis.sh` again.
-
-```
-kubectl -n monitoring port-forward svc/grafana 3000:80
-```
+Open **Grafana** (port 3000 from step 8.7). If the page does not load, run `./scripts/open-uis.sh` again.
 
 Log in as `admin` with the password that `./scripts/open-uis.sh` printed.
 
@@ -1320,6 +1316,8 @@ cd ~/gke-agents-workshop && source scripts/env.sh
 ./scripts/traffic.sh 900
 ```
 
+Every line in that tab must say `ok`. If you did 14.4 a few minutes ago, the permission it restored may still be on its way (IAM changes take 1 to 7 minutes): wait until the lines say `ok` before you break anything.
+
 Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard **Triage agent** (step 13) next to this page: **Requests by status** shows only `ok`.
 
 ### Break it
@@ -1328,7 +1326,7 @@ Wait about one minute so the dashboard shows healthy traffic. Open the Grafana d
 ./scripts/20-break.sh
 ```
 
-This removes `aiplatform.user` from the **dev** agent. Prod and test are untouched, because each environment has its own identity. IAM changes take one to two minutes to apply. Do not look at the script output for the cause. That is the job of Cloud Assist.
+This removes `aiplatform.user` from the **dev** agent. Prod and test are untouched, because each environment has its own identity. IAM changes take 1 to 7 minutes to apply: watch the traffic tab, the lines change from `ok` to `HTTP 502` when it lands. Do not look at the script output for the cause. That is the job of Cloud Assist.
 
 ### Detect
 
@@ -1407,13 +1405,13 @@ Cloud Assist writes the fix. You read it, then approve it.
 2. Do the same three checks as above.
 3. Copy the command into Cloud Shell and run it.
 
-Wait one to two minutes. Then check that requests work again:
+Wait 1 to 7 minutes: in the traffic tab the lines go from `HTTP 502` back to `ok` when the fix lands. Then check once more:
 
 ```
 ./scripts/ask.sh dev
 ```
 
-**Verify:** an `answer` in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself.
+**Verify:** an `answer` in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself a few minutes later. Stop the traffic tab with **Ctrl+C**.
 
 Negative
 : Cloud Assist might suggest something too wide, such as `roles/aiplatform.admin`, `roles/editor` or `roles/owner`. Do not run it. Ask: *Use the smallest role that has aiplatform.endpoints.predict.* This is the habit that keeps the project safe.
