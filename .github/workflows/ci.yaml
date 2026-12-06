@@ -27,9 +27,8 @@ jobs:
     - name: Secrets in code and history (gitleaks)
       run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact
     - name: Insecure code patterns (semgrep)
-      run: |
-        pip install semgrep
-        semgrep scan --error --config p/python --config p/secrets agent
+      # Pinned container, like gitleaks above: does not depend on the runner's Python version
+      run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.188.0 semgrep scan --error --config p/python --config p/secrets agent
     - name: Python security linter (bandit)
       run: |
         pip install bandit
