@@ -218,6 +218,8 @@ source scripts/env.sh
 
 Cloud Shell can restart. Run `cd ~/gke-agents-workshop && source scripts/env.sh` and carry on.
 
+**Short on time?** `./scripts/run-all.sh` builds and checks the whole lab from the command line (`--from <step>` to resume, `--fresh` to start from zero). Instructors: `DEMO.md` is a 20-minute live version, and `./scripts/demo-prep.sh` gets the platform ready for it.
+
 ## Cost and clean up
 
 The lab is built to be cheap: one Autopilot cluster, small requests, no GPUs, and a cleanup step. Always finish with step 19, the clean-up.

@@ -104,7 +104,7 @@ s7() {
 s8() {
   step "8. Argo CD, cert-manager, Kargo, Grafana (right-sized as they install)"
   kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml >/dev/null || die "Argo CD install failed"
+  kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml >/dev/null || die "Argo CD install failed"
   kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge -p '{"data":{"server.insecure":"true"}}' >/dev/null
   ./scripts/slim-platform.sh >/dev/null 2>&1
   kubectl -n argocd rollout status deployment/argocd-server --timeout=300s >/dev/null || die "Argo CD server not ready"
@@ -123,6 +123,7 @@ s8() {
   KP=$(cat "$PWF")
   python3 -c 'import bcrypt' 2>/dev/null || python3 -m pip install --quiet bcrypt >/dev/null 2>&1
   KH=$(python3 -c 'import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())' "$KP") || die "bcrypt failed"
+  helm -n kargo status kargo >/dev/null 2>&1 && ok "Kargo already installed (password unchanged)" || \
   helm upgrade -i kargo oci://ghcr.io/akuity/kargo-charts/kargo --version 1.12.8 --namespace kargo --create-namespace \
     --set api.service.type=ClusterIP --set api.tls.enabled=false \
     --set api.adminAccount.passwordHash="$KH" --set api.adminAccount.tokenSigningKey="$(openssl rand -base64 29 | tr -d '=+/')" \

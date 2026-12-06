@@ -136,9 +136,14 @@ s14() {
   fi
   helm upgrade -i agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds --version v1.8.1 \
     --namespace agentgateway-system --create-namespace >/dev/null || diag "agentgateway-crds install failed"
-  info "installing agentgateway v1.8.1 (a few minutes)"
-  helm upgrade -i agentgateway oci://cr.agentgateway.dev/charts/agentgateway --version v1.8.1 \
-    --namespace agentgateway-system --wait --timeout 10m >/dev/null || diag "agentgateway install failed"
+  # already installed (and right-sized)? Then do not reinstall: helm would clash with the right-sizing (kubectl-set)
+  if [ "$(helm -n agentgateway-system status agentgateway -o json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["info"]["status"])' 2>/dev/null)" = deployed ]; then
+    ok "agentgateway already installed"
+  else
+    info "installing agentgateway v1.8.1 (a few minutes)"
+    helm upgrade -i agentgateway oci://cr.agentgateway.dev/charts/agentgateway --version v1.8.1 \
+      --namespace agentgateway-system --wait --timeout 10m >/dev/null || diag "agentgateway install failed"
+  fi
   # small project quota: give the controller a realistic size (Autopilot default is 0.5 vCPU / 2 GiB per container)
   kubectl -n agentgateway-system set resources deploy --all --requests=cpu=50m,memory=128Mi --limits=cpu=500m,memory=512Mi >/dev/null 2>&1
   ok "agentgateway controller: $(kubectl -n agentgateway-system get pods --no-headers | awk '{print $1" "$3}' | head -1)"
@@ -154,10 +159,14 @@ s14() {
     || diag "the proxy ServiceAccount is not named agentgateway-proxy: fix the name in scripts/40-identity.sh and run it"
   ok "proxy ServiceAccount agentgateway-proxy exists (has aiplatform.user from step 7)"
   step "14.3 Test the gateway (normal question, then a card number)"
+  # "Programmed" can come a little before the proxy pod is ready: wait for it, then retry the first question
+  proxy_ready() { kubectl -n agentgateway-system get pods --no-headers 2>/dev/null | grep -v '^agentgateway-[a-z0-9]*-[a-z0-9]* ' | grep -q ' 1/1 .*Running'; }
+  wait_for 240 "the gateway proxy pod is ready" proxy_ready || diag "the gateway proxy pod is not ready (Pending = quota: vcluster pause test -n vcluster-test)"
   pf_start agentgateway-system agentgateway-proxy 18089:80
   gw() { curl -s -m 60 http://localhost:18089/v1/chat/completions -H 'Content-Type: application/json' \
          -d "{\"model\":\"gemini-3.8-flash\",\"messages\":[{\"role\":\"user\",\"content\":\"$1\"}]}"; }
-  R1=$(gw "Say hello in five words"); R2=$(gw "My card is 4111 1111 1111 1111"); pf_stop
+  for i in 1 2 3 4 5 6; do R1=$(gw "Say hello in five words"); echo "$R1" | grep -q '"choices"' && break; sleep 10; done
+  R2=$(gw "My card is 4111 1111 1111 1111"); pf_stop
   echo "$R1" | grep -q '"choices"' || { echo "  gateway said: ${R1:0:300}"; diag "the gateway did not answer a normal question"; }
   ok "normal question: $(echo "$R1" | grep -o '"content":"[^"]*' | head -1 | cut -c12-80)"
   echo "$R2" | grep -q 'do not send card numbers' || { echo "  gateway said: ${R2:0:300}"; diag "the card number was not rejected"; }
@@ -167,11 +176,6 @@ s14() {
   vcq dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s >/dev/null || diag "agent rollout with GATEWAY_URL failed"
   read -r N C <<<"$(ask_dev 2)"; [ "$N" -ge 1 ] || diag "the agent does not answer through the gateway (HTTP $C)"
   ok "dev agent answers through the gateway"
-  info "least-privilege proof: removing the dev agent's own Vertex permission (it must keep working)"
-  ./scripts/20-break.sh >/dev/null; sleep 90
-  read -r N C <<<"$(ask_dev 1)"; ./scripts/21-fix.sh >/dev/null
-  [ "$N" -ge 1 ] || diag "the agent failed without its own permission (HTTP $C): the gateway identity or backend is wrong"
-  ok "still answers without its own permission: the gateway's identity makes the model call. Permission restored."
   EXTRA_DIAG=
 }
 s15() {

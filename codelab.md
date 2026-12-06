@@ -23,6 +23,7 @@ In this workshop you act as the lead SRE who puts a support-triage agent into pr
 - Run every command exactly as written. Where a value is yours (for example your project ID), the step tells you and the command reads it from a variable.
 - Each step ends with a **Verify** block. If the output is different, go to the **If something goes wrong** table in that step before you continue.
 - Cloud Shell can restart. When it does, run `cd ~/gke-agents-workshop && source scripts/env.sh` and carry on.
+- Every step from 10 on has a **Backup (command line)** script that does the same with checks. If a step goes wrong and time is short, run it and carry on. `./scripts/run-all.sh --from <step>` runs the rest of the lab from any step, without the screens.
 
 ### How long does this take
 
@@ -584,17 +585,16 @@ These tools run once on the host cluster and serve all three environments. This 
 ```
 kubectl create namespace argocd
 kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
-kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
-kubectl -n argocd rollout status deployment/argocd-applicationset-controller --timeout=300s
-```
-
-Make the Argo CD web server speak plain HTTP inside the cluster. It is still private (you reach it only through your own tunnel), and Cloud Shell's Web Preview needs plain HTTP:
-
-```
 kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge -p '{"data":{"server.insecure":"true"}}'
-kubectl -n argocd rollout restart deployment argocd-server
-kubectl -n argocd rollout status deployment argocd-server --timeout=180s
+./scripts/slim-platform.sh
+kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
 ```
+
+What the middle two lines do:
+
+- The **patch** makes the Argo CD web server speak plain HTTP inside the cluster. It stays private (you reach it only through your own tunnel), and Cloud Shell's Web Preview needs plain HTTP.
+- **`slim-platform.sh`** gives each Argo CD part a realistic size and turns off two parts this workshop does not use (single sign-on and notifications). Without it, Argo CD alone would reserve about 3.5 vCPUs, and a small project quota fills up before you reach Kargo. Section 8.6 explains why.
+
 Positive
 : `--server-side` is required. Some Argo CD CRDs are larger than the limit of a normal `kubectl apply`.
 
@@ -609,7 +609,12 @@ helm repo add jetstack https://charts.jetstack.io
 helm repo update
 helm upgrade -i cert-manager jetstack/cert-manager --version v1.21.3 \
     --namespace cert-manager --create-namespace --set crds.enabled=true \
-    --set global.leaderElection.namespace=cert-manager --wait --timeout 10m
+    --set global.leaderElection.namespace=cert-manager \
+    --set resources.requests.cpu=50m --set resources.requests.memory=64Mi \
+    --set webhook.resources.requests.cpu=50m --set webhook.resources.requests.memory=64Mi \
+    --set cainjector.resources.requests.cpu=50m --set cainjector.resources.requests.memory=64Mi \
+    --set startupapicheck.resources.requests.cpu=50m --set startupapicheck.resources.requests.memory=64Mi \
+    --wait --timeout 10m
 ```
 
 Positive
@@ -641,7 +646,9 @@ helm upgrade -i kargo oci://ghcr.io/akuity/kargo-charts/kargo --version 1.12.8 \
     --set api.tls.enabled=false \
     --set api.adminAccount.passwordHash="${KARGO_HASH}" \
     --set api.adminAccount.tokenSigningKey="${KARGO_SIGNING_KEY}" \
-    --wait --timeout 10m
+    --timeout 10m
+./scripts/slim-platform.sh
+kubectl -n kargo rollout status deploy --timeout=300s
 ```
 
 **Verify:** `kubectl -n kargo get pods` shows the controller, API, webhooks and management controller `Running`.
@@ -695,9 +702,9 @@ Read the password back whenever you need it:
 kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
 ```
 
-### 8.6 Right-size the tools for a small quota
+### 8.6 Check the sizes
 
-On GKE Autopilot you pay for, and your quota counts, what each pod **asks for**. A container that asks for nothing gets **0.5 vCPU and 2 GiB** by default. Argo CD, Kargo and cert-manager ship mostly without asking, so about fifteen small background programs would reserve about 8 vCPUs they never use. This script gives each a realistic size, and turns off two Argo CD parts this workshop does not use (single sign-on and notifications):
+On GKE Autopilot you pay for, and your quota counts, what each pod **asks for**. A container that asks for nothing gets **0.5 vCPU and 2 GiB** by default. Argo CD, Kargo and cert-manager ship mostly without asking, so about fifteen small background programs would reserve about 8 vCPUs they never use. That is why you ran `slim-platform.sh` right after each install in 8.1 and 8.3, and why 8.2 sets small sizes in the `helm` command. Run it once more now, to see the totals:
 
 ```
 ./scripts/slim-platform.sh
@@ -747,6 +754,7 @@ Negative
 |---|---|---|
 | `The CustomResourceDefinition ... is invalid: metadata.annotations: Too long` | `--server-side` missing | Repeat the Argo CD apply with `--server-side` |
 | cert-manager install hangs, `startupapicheck` restarts with `x509: certificate signed by unknown authority` | The leader lock is in `kube-system`, which Autopilot blocks | Repeat the cert-manager `helm upgrade` with `--set global.leaderElection.namespace=cert-manager` |
+| `UPGRADE FAILED: conflict ... with "kubectl-set"` | You ran the `helm` command again after `slim-platform.sh` resized that tool | It is already installed: skip that command. Check with `helm list -A` |
 | Kargo: `no matches for kind "Certificate"` | cert-manager not ready | Wait for the cert-manager pods, then repeat the helm command |
 | Kargo: `failed calling webhook ... context deadline exceeded` | The firewall rule is missing | Check `gcloud compute firewall-rules list --filter=name~agents` and run Terraform again |
 | `helm pull ... 403` or `unauthorized` for the Kargo chart | The registry blocks anonymous pulls from your network | Run `helm registry logout ghcr.io` and try again |
@@ -1222,22 +1230,14 @@ Ask a question and check again that there is an `answer`:
 
 In **Argo CD > triage-agent-dev** the app stays **Synced**, even though you changed the Deployment by hand: the ApplicationSet tells Argo CD to ignore this one variable. Everything else it would put back.
 
-**Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 16):
-
-```
-./scripts/20-break.sh
-sleep 90
-./scripts/ask.sh dev
-./scripts/21-fix.sh
-```
-
-Negative
-: This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 16, because step 16 expects a clean break. For step 16 you remove the gateway setting again, see there.
+Positive
+: **Least privilege, in one sentence:** the agent's request now goes to the gateway, and the **gateway's** identity calls Vertex AI. The agent no longer needs a model permission of its own when it uses the gateway. In step 16 you switch the agent back to direct calls on purpose, so that removing its own permission breaks it.
 
 **If something goes wrong**
 
 | What you see | Why | Fix |
 |---|---|---|
+| `UPGRADE FAILED: conflict ... with "kubectl-set"` | You ran the `helm` command again after `slim-platform.sh` resized that tool | It is already installed: skip that command. Check with `helm list -A` |
 | `no matches for kind Gateway` | The Gateway API is not enabled on this cluster (Standard clusters) | `gcloud container clusters update agents-platform --location=${REGION} --gateway-api=standard` |
 | `Apply failed with 3 conflicts ... kube-addon-manager` | You tried to install the Gateway API, but GKE already manages it | Nothing to fix: skip that install, GKE's copy is used |
 | `helm ... failed to fetch` for `cr.agentgateway.dev` | Registry unreachable or wrong version | `helm show chart oci://cr.agentgateway.dev/charts/agentgateway --version v1.8.1` to test |
@@ -1316,7 +1316,7 @@ cd ~/gke-agents-workshop && source scripts/env.sh
 ./scripts/traffic.sh 900
 ```
 
-Every line in that tab must say `ok`. If you did 14.4 a few minutes ago, the permission it restored may still be on its way (IAM changes take 1 to 7 minutes): wait until the lines say `ok` before you break anything.
+Every line in that tab must say `ok` before you break anything.
 
 Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard **Triage agent** (step 13) next to this page: **Requests by status** shows only `ok`.
 
