@@ -293,8 +293,18 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </ol>
 <aside class="special"><p>This is least privilege in practice. The token reaches one repository, can only read and write its contents, and expires in a week. A classic token with the <code>repo</code> scope would reach every repository you own.</p></aside>
 
+<h3>Check your quota (do this days before, not on the day)</h3>
+<p>A <strong>quota</strong> is a limit Google Cloud puts on each project, for example how many CPUs it may run at once. New projects and free-trial projects often get <strong>12 vCPUs in total</strong>. The workshop is sized to fit in that (step 8.6 trims the tools), but not in less. When the limit is reached, GKE cannot add machines and new pods wait forever in <code>Pending</code>.</p>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/iam-admin/quotas">IAM &amp; Admin &gt; Quotas &amp; System Limits</a> and make sure your project is selected at the top.</li>
+<li>In the <strong>Filter</strong> box type <code>CPUs (all regions)</code>. The <strong>Value</strong> column must be <strong>12 or more</strong>.</li>
+<li>Clear the filter and type <code>Persistent Disk SSD (GB)</code>. Find the row for <strong>us-central1</strong>. The value must be <strong>250 or more</strong>.</li>
+<li>If either is lower: tick the row, click <strong>Edit quotas</strong>, ask for 32 CPUs and 500 GB, and submit. Approval can take from minutes to days, which is why you do this early.</li>
+</ol>
+<aside class="warning"><p>On a <strong>free trial</strong> billing account Google does not raise quotas. Click <strong>Upgrade</strong> on the <a href="https://console.cloud.google.com/billing">Billing</a> page first. Your remaining free credits are kept.</p></aside>
+
 <h3>Checkpoint</h3>
-<p>You have: a project ID, Owner access, a public fork with workflows enabled, and a token that is open in a text editor.</p></div></div></google-codelab-step><google-codelab-step label="Cloud Shell, the code and the model" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Cloud Shell, the code and the model</h2><p>Stage: <strong>Code</strong></p>
+<p>You have: a project ID, Owner access, enough quota, a public fork with workflows enabled, and a token that is open in a text editor.</p></div></div></google-codelab-step><google-codelab-step label="Cloud Shell, the code and the model" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Cloud Shell, the code and the model</h2><p>Stage: <strong>Code</strong></p>
 <p><a href="https://cloud.google.com/shell/docs">Cloud Shell</a> is a terminal in your browser. It already has <code>gcloud</code>, <code>kubectl</code>, <code>helm</code>, <code>git</code>, <code>terraform</code> and <code>docker</code>. It stays in your account, so nothing is installed on your laptop.</p>
 <h3>Open it and clone your fork</h3>
 <ol>
@@ -468,7 +478,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="kwd">$(</span><span class="kwd">cd</span> <span class="pln">infra</span> <span class="pln">&amp;&amp;</span> <span class="pln">terraform</span> <span class="pln">output</span> <span class="pln">-raw</span> <span class="pln">get_credentials</span><span class="kwd">)</span>
 <span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">nodes</span>
 <span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">ns</span></code></pre></div>
-<p><strong>Verify:</strong> <code>kubectl get ns</code> lists <code>kube-system</code>, <code>default</code> and <code>gmp-system</code>. On Autopilot <code>kubectl get nodes</code> may show no nodes or one or two small ones, because nodes appear when pods need them. That is normal.</p>
+<p><strong>Verify:</strong> <code>kubectl get ns</code> lists <code>kube-system</code>, <code>default</code> and <code>gke-gmp-system</code> (where Managed Prometheus runs on Autopilot). On Autopilot <code>kubectl get nodes</code> may show no nodes or one or two small ones, because nodes appear when pods need them. That is normal.</p>
 <aside class="special"><p>The cluster endpoint is public but protected by IAM, so you can reach it from Cloud Shell. The nodes are private. For a real production cluster, also turn on authorized networks and the private endpoint, and use a bastion or Connect Gateway.</p></aside>
 
 <p><strong>If something goes wrong</strong></p>
@@ -663,11 +673,27 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <ol>
 <li>In your fork open the <strong>Actions</strong> tab, click the workflow <strong>ci</strong> on the left.</li>
 <li>Click <strong>Run workflow</strong>, keep the branch <code>main</code>, and click the green <strong>Run workflow</strong> button.</li>
-<li>Open the run. Wait for all jobs to turn green. This takes about 4 to 6 minutes.</li>
+<li>Click the run that appears at the top of the list. Wait for all jobs to turn green. This takes about 4 to 6 minutes.</li>
 </ol>
-<p><strong>Verify:</strong> in Cloud Shell confirm the image and the signature are in the registry.</p>
+<h3>Read the run in GitHub (this is what to show)</h3>
+<p>The run page shows a small <strong>graph</strong>: three boxes on the left (<code>scan-code</code>, <code>scan-config</code>, <code>scan-pipeline</code>) that run at the same time, and an arrow to <code>build</code> on the right. <code>build</code> only starts when all three scans are green. That arrow <em>is</em> the security gate.</p>
+<ol>
+<li>Click the <strong>scan-code</strong> box. You see its steps as a list. Click <strong>Secrets in code and history (gitleaks)</strong> to open its log. It ends with <code>no leaks found</code>.</li>
+<li>Go back and click <strong>build</strong>. Open these steps one by one:
+   - <strong>Run google-github-actions/auth</strong>: the pipeline proves who it is to Google Cloud with a short-lived token. There is no key anywhere.
+   - <strong>Scan the image</strong>: Trivy lists the operating system and Python packages it checked, and how many problems it found (it fails the job on any HIGH or CRITICAL that has a fix).
+   - <strong>Sign the digest</strong>: cosign signs the exact image bytes, not a tag.</li>
+<li>At the top of the run page, the <strong>Summary</strong> shows the total time and which commit was built.</li>
+</ol>
+<h3>See the image in the Cloud Console</h3>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/artifacts">Artifact Registry</a> and click the repository <strong>agents</strong>, then the image <strong>triage-agent</strong>.</li>
+<li>You see one row per image. The one with the tag <code>v1.0.N</code> is your build. Rows without a tag are the signature and the build record that belong to it.</li>
+<li>Click the tagged row. Open the <strong>Vulnerabilities</strong> tab: Google scanned the image again on its own when it arrived, because the Container Scanning API is on (Terraform enabled it).</li>
+</ol>
+<p><strong>Verify:</strong> a <code>triage-agent</code> image with a tag like <code>v1.0.1</code> in the registry.</p>
+<p>Backup (command line):</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">artifacts</span> <span class="pln">docker</span> <span class="pln">images</span> <span class="pln">list</span> <span class="str">${</span><span class="pln">REGISTRY</span><span class="str">}</span> <span class="pln">--include-tags</span></code></pre></div>
-<p>You should see <code>triage-agent</code> with a tag like <code>v1.0.1</code>.</p>
 <aside class="special"><p>To prove the gates work, make a throwaway branch, add the line <code>API_KEY = "AKIAIOSFODNN7EXAMPLE"</code> to <code>agent/main.py</code>, and open a pull request. Gitleaks fails the job. Delete the branch afterwards. A pipeline you have never seen fail is a pipeline you cannot trust.</p></aside>
 
 <p>Dependabot (<code>.github/dependabot.yml</code>) opens pull requests every week for new versions of the Python packages, the base image and the actions, so the pins do not go stale.</p>
@@ -830,6 +856,10 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">--server-side</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">-f</span> <span class="pln">https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/argocd-server</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">300s</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/argocd-applicationset-controller</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">300s</span></code></pre></div>
+<p>Make the Argo CD web server speak plain HTTP inside the cluster. It is still private (you reach it only through your own tunnel), and Cloud Shell's Web Preview needs plain HTTP:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">patch</span> <span class="pln">configmap</span> <span class="pln">argocd-cmd-params-cm</span> <span class="pln">--type</span> <span class="pln">merge</span> <span class="pln">-p</span> <span class="str">&#x27;{&quot;data&quot;:{&quot;server.insecure&quot;:&quot;true&quot;}}&#x27;</span>
+<span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">rollout</span> <span class="pln">restart</span> <span class="pln">deployment</span> <span class="pln">argocd-server</span>
+<span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment</span> <span class="pln">argocd-server</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">180s</span></code></pre></div>
 <aside class="special"><p><code>--server-side</code> is required. Some Argo CD CRDs are larger than the limit of a normal <code>kubectl apply</code>.</p></aside>
 
 <p><strong>Verify:</strong> <code>kubectl -n argocd get pods</code> shows every pod <code>Running</code>.</p>
@@ -846,7 +876,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <h3>8.3 Kargo</h3>
 <p><strong>Why:</strong> Argo CD deploys whatever is in a Git branch. It does not decide when an image is good enough to move on. Kargo does: it finds the new image, writes the new image digest into the <code>stage/dev</code> branch, and later copies the same digest to test and prod. Same image, same bytes, three environments.</p>
 <p><strong>What:</strong> it runs in host namespace <code>kargo</code>. It watches the registry, edits Git, and asks Argo CD to sync. It never touches a cluster itself.</p>
-<p><strong>How:</strong> Kargo needs an admin password hash and a signing key. Make them now, and keep the password to log in to the optional UI.</p>
+<p><strong>How:</strong> Kargo needs an admin password hash and a signing key. Make them now, and keep the password: you log in to the Kargo UI with it from step 8.7 on.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">export</span> <span class="pln">KARGO_PASSWORD</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">openssl</span> <span class="pln">rand</span> <span class="pln">-base64</span> <span class="lit">16</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="pln">-d</span> <span class="str">&#x27;=+/&#x27;</span> <span class="pln">|</span> <span class="pln">cut</span> <span class="pln">-c1-16</span><span class="kwd">)</span>
 <span class="kwd">export</span> <span class="pln">KARGO_HASH</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span> <span class="pln">||</span> <span class="pln">(</span><span class="pln">python3</span> <span class="pln">-m</span> <span class="pln">pip</span> <span class="pln">install</span> <span class="pln">--quiet</span> <span class="pln">bcrypt</span> <span class="pln">&amp;&amp;</span> <span class="pln">python3</span> <span class="pln">-c</span> <span class="str">&quot;import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt()).decode())&quot;</span> <span class="str">&quot;</span><span class="str">${</span><span class="pln">KARGO_PASSWORD</span><span class="str">}</span><span class="str">&quot;</span><span class="kwd">)</span><span class="pln">)</span>
 <span class="kwd">export</span> <span class="pln">KARGO_SIGNING_KEY</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">openssl</span> <span class="pln">rand</span> <span class="pln">-base64</span> <span class="lit">29</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="pln">-d</span> <span class="str">&#x27;=+/&#x27;</span><span class="kwd">)</span>
@@ -889,7 +919,65 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>Verify:</strong> <code>kubectl -n monitoring get pods</code> shows <code>frontend</code> and <code>grafana</code> <code>Running</code>.</p>
 <p>Read the password back whenever you need it:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">get</span> <span class="pln">secret</span> <span class="pln">grafana-admin</span> <span class="pln">-o</span> <span class="pln">jsonpath</span><span class="pln">=</span><span class="str">&#x27;{.data.admin-password}&#x27;</span> <span class="pln">|</span> <span class="pln">base64</span> <span class="pln">-d</span><span class="pln">;</span> <span class="kwd">echo</span></code></pre></div>
-<p><strong>If something goes wrong</strong></p>
+<h3>8.6 Right-size the tools for a small quota</h3>
+<p>On GKE Autopilot you pay for, and your quota counts, what each pod <strong>asks for</strong>. A container that asks for nothing gets <strong>0.5 vCPU and 2 GiB</strong> by default. Argo CD, Kargo and cert-manager ship mostly without asking, so about fifteen small background programs would reserve about 8 vCPUs they never use. This script gives each a realistic size, and turns off two Argo CD parts this workshop does not use (single sign-on and notifications):</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/slim-platform.sh</span></code></pre></div>
+<p><strong>Verify:</strong> the last lines show the total requested CPU go down (for example from about 15 to about 8 vCPU) and <code>pending pods: 0</code>.</p>
+<aside class="special"><p>Requests are what the scheduler reserves; limits are the most a pod may use. The script sets small requests and generous limits, so nothing gets slower. This is also how you would run it for real: measure, then right-size.</p></aside>
+
+<h3>8.7 Open the web UIs</h3>
+<p>Every tool in this workshop has a web page. You will use them in every step from now on. They run inside the cluster with no public address, so you open a private tunnel to each one from your own terminal.</p>
+<p>Open a <strong>second terminal tab</strong> (in Cloud Shell: the <strong>+</strong> next to the tab name), and run:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span>
+<span class="pln">./scripts/open-uis.sh</span></code></pre></div>
+<p>It prints a table like this, with your own passwords:</p>
+<table>
+<thead>
+<tr>
+<th>UI</th>
+<th>Address</th>
+<th>Log in</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Argo CD</td>
+<td>http://localhost:8080</td>
+<td><code>admin</code> and the printed password</td>
+<td>Shows what is deployed in each environment, and whether it matches Git</td>
+</tr>
+<tr>
+<td>Kargo</td>
+<td>http://localhost:8081</td>
+<td><strong>Admin Login</strong>, the password from 8.3</td>
+<td>Shows each image version and moves it from dev to test to prod</td>
+</tr>
+<tr>
+<td>Grafana</td>
+<td>http://localhost:3000</td>
+<td><code>admin</code> and the printed password</td>
+<td>Dashboards: charts of requests, errors, latency and cost</td>
+</tr>
+<tr>
+<td>Prometheus</td>
+<td>http://localhost:9090</td>
+<td>none</td>
+<td>Ask the raw metrics a question and see the answer as a table or graph</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How to open them.</strong> On a laptop, click the address. In Cloud Shell, click <strong>Web Preview</strong> (the eye icon at the top right of the terminal), then <strong>Change port</strong>, type the port (8080, 8081, 3000 or 9090), and click <strong>Change and Preview</strong>. A new browser tab opens.</p>
+<p>Leave this terminal tab open, it keeps the tunnels alive. If a page stops loading later, run <code>./scripts/open-uis.sh</code> again.</p>
+<p><strong>First look, 2 minutes each:</strong></p>
+<ol>
+<li><strong>Argo CD</strong> (8080). Log in. The <strong>Applications</strong> page is empty for now. In the left menu open <strong>Settings &gt; Clusters</strong>: only <code>in-cluster</code> is listed. In step 9 the three environments appear here.</li>
+<li><strong>Kargo</strong> (8081). Click <strong>Admin Login</strong> and type the Kargo password. The <strong>Projects</strong> page is empty. In step 9 a project with a dev, test, prod pipeline appears.</li>
+<li><strong>Grafana</strong> (3000). Log in. In the left menu open <strong>Connections &gt; Data sources</strong>, click <strong>Managed Prometheus</strong>, scroll down and click <strong>Save &amp; test</strong>. A green message means Grafana can read your metrics.</li>
+<li><strong>Prometheus</strong> (9090). In the query box type <code>up</code> and click <strong>Execute</strong>. Each row is one thing Google Managed Prometheus collects metrics from, and <code>1</code> means it is reachable.</li>
+</ol>
+<aside class="warning"><p>Write the Argo CD and Grafana passwords next to the Kargo password. You need them again in later steps. <code>./scripts/open-uis.sh</code> prints the Argo CD and Grafana passwords again at any time. <strong>If something goes wrong</strong></p></aside>
+
 <table>
 <thead>
 <tr>
@@ -945,11 +1033,60 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li>The <strong>test</strong> Stage does the same after dev is healthy.</li>
 <li><strong>prod</strong> waits for a person.</li>
 </ol>
+<p><strong>New words, in one line each:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Tool</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Application</td>
+<td>Argo CD</td>
+<td>"Make <em>this</em> environment look like <em>this</em> folder of <em>this</em> Git branch."</td>
+</tr>
+<tr>
+<td>Synced / OutOfSync</td>
+<td>Argo CD</td>
+<td>Does the environment match Git right now?</td>
+</tr>
+<tr>
+<td>Healthy</td>
+<td>Argo CD</td>
+<td>Are the things it created actually running?</td>
+</tr>
+<tr>
+<td>Warehouse</td>
+<td>Kargo</td>
+<td>Watches the image registry for new versions.</td>
+</tr>
+<tr>
+<td>Freight</td>
+<td>Kargo</td>
+<td>One version that can travel through the pipeline (here: one image, by digest). Kargo gives each a funny name, such as <code>handy-uakari</code>.</td>
+</tr>
+<tr>
+<td>Stage</td>
+<td>Kargo</td>
+<td>One step of the pipeline: dev, test or prod.</td>
+</tr>
+<tr>
+<td>Promotion</td>
+<td>Kargo</td>
+<td>Moving one Freight into one Stage. Kargo does it by writing a commit to Git.</td>
+</tr>
+</tbody>
+</table>
+<p>Keep the UIs from step 8.7 open: you watch every part of this step in them.</p>
 <h3>9.1 Register the vClusters in Argo CD</h3>
 <p><strong>Why:</strong> Argo CD must know how to reach the API of each vCluster, and it must be allowed to.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/36-register-argocd.sh</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">get</span> <span class="pln">secret</span> <span class="pln">-l</span> <span class="pln">argocd.argoproj.io/secret-type</span><span class="pln">=</span><span class="pln">cluster</span></code></pre></div>
 <p><strong>Verify:</strong> three Secrets <code>cluster-dev</code>, <code>cluster-test</code> and <code>cluster-prod</code>.</p>
+<p><strong>See it in Argo CD:</strong> open <strong>Settings &gt; Clusters</strong>. Next to <code>in-cluster</code> you now see <code>vcluster-dev</code>, <code>vcluster-test</code> and <code>vcluster-prod</code>. Their status may say <em>Unknown</em> until an application uses them.</p>
 <aside class="special"><p>The Secret holds a client certificate for the vCluster's own admin, not for the host cluster. Argo CD can change things inside the vClusters, and has no rights on the host beyond its own namespace.</p></aside>
 
 <h3>9.2 Fill in your own values</h3>
@@ -964,8 +1101,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">kargo/project.yaml</span>
 <span class="pln">kubectl</span> <span class="kwd">wait</span> <span class="pln">--for</span><span class="pln">=</span><span class="pln">jsonpath</span><span class="pln">=</span><span class="str">&#x27;{.status.phase}&#x27;</span><span class="pln">=</span><span class="pln">Active</span> <span class="pln">namespace/triage-agent</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">60s</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span> <span class="pln">||</span> <span class="pln">sleep</span> <span class="lit">10</span></code></pre></div>
 <p>Now the Secret. Paste your token where it says so:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">read</span> <span class="pln">-s</span> <span class="pln">-p</span> <span class="str">&quot;Paste your GitHub token and press Enter: &quot;</span> <span class="pln">GH_TOKEN</span><span class="pln">;</span> <span class="kwd">echo</span>
-<span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">create</span> <span class="pln">secret</span> <span class="pln">generic</span> <span class="pln">git-credentials</span> <span class="str">\
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">printf</span> <span class="str">&quot;Paste your GitHub token and press Enter: &quot;</span><span class="pln">;</span> <span class="kwd">read</span> <span class="pln">-rs</span> <span class="pln">GH_TOKEN</span><span class="pln">;</span> <span class="kwd">echo</span>   <span class="com"># works in bash and zsh
+</span><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">create</span> <span class="pln">secret</span> <span class="pln">generic</span> <span class="pln">git-credentials</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">repoURL</span><span class="pln">=</span><span class="str">${</span><span class="pln">GIT_REPO_URL</span><span class="str">}</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">username</span><span class="pln">=</span><span class="str">${</span><span class="pln">GIT_USER</span><span class="str">}</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">password</span><span class="pln">=</span><span class="str">&quot;</span><span class="str">${</span><span class="pln">GH_TOKEN</span><span class="str">}</span><span class="str">&quot;</span>
@@ -979,32 +1116,39 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/kargo/warehouse.yaml</span>
 <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/kargo/stages.yaml</span></code></pre></div>
 <p>The Argo CD project is a fence: these three vClusters only, this repo only, and only the resource kinds the agent needs. An application that tries to create a ClusterRole is refused.</p>
+<p><strong>See it in the UIs:</strong></p>
+<ul>
+<li><strong>Argo CD &gt; Applications:</strong> three tiles appear, <code>triage-agent-dev</code>, <code>triage-agent-test</code> and <code>triage-agent-prod</code>. They show <em>Unknown</em> and a message that the branch does not exist. That is expected: Kargo has not created the <code>stage/*</code> branches yet.</li>
+<li><strong>Kargo:</strong> reload the <strong>Projects</strong> page and click <strong>triage-agent</strong>. You see the pipeline as a picture: the <strong>Warehouse</strong> on the left, then three boxes <strong>dev &gt; test &gt; prod</strong>.</li>
+</ul>
 <h3>9.5 Watch the first promotion</h3>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">get</span> <span class="pln">warehouse,freight,stage</span></code></pre></div>
-<p><strong>Verify:</strong> after one or two minutes you see one Freight (the image from step 6). Then watch the promotions:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">get</span> <span class="pln">promotions</span> <span class="pln">-w</span></code></pre></div>
-<p>When <code>dev</code> shows <code>Succeeded</code>, press Ctrl+C. Look at the Argo CD side:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">get</span> <span class="pln">applications</span></code></pre></div>
-<aside class="special"><p>At first the three Applications show <code>Unknown</code> or an error that the branch does not exist. That is expected. The branches <code>stage/dev</code>, <code>stage/test</code> and <code>stage/prod</code> are created by Kargo's first promotion to each stage. They sync by themselves a minute after the branch appears.</p></aside>
+<p>Everything from here happens by itself. Watch it in this order.</p>
+<p><strong>1. Kargo finds the image (1 to 2 minutes).</strong> In the Kargo pipeline view, a <strong>Freight</strong> card appears at the top, in the <em>Freight timeline</em>, with a two-word name. Click it: it holds one image, <code>triage-agent</code>, with the tag from step 6 and its <code>sha256</code> digest.</p>
+<p><strong>2. dev promotes itself.</strong> The <strong>dev</strong> box shows a progress icon, then the Freight's name and a green <strong>Healthy</strong> / <strong>Verified</strong>. Click the <strong>dev</strong> box and open the promotion to see its steps: <em>git-clone, kustomize-set-image, kustomize-build, git-commit, git-push, argocd-update</em>. Each one turns green.</p>
+<p><strong>3. See the commit in GitHub.</strong> In your fork open the <strong>Code</strong> tab, click the branch selector (it says <code>main</code>) and pick <strong><code>stage/dev</code></strong>. It has one file, <code>manifests.yaml</code>. Open it and search for <code>image:</code>. The value ends in <code>@sha256:...</code>: the exact bytes CI scanned and signed. Click the <strong>commits</strong> link (the clock icon): the latest commit message is <code>promote dev: v1.0.N (...)</code>, written by Kargo.</p>
+<p><strong>4. Argo CD deploys it.</strong> In <strong>Argo CD &gt; Applications</strong>, <code>triage-agent-dev</code> turns <strong>Synced</strong> (green tick) and <strong>Healthy</strong> (green heart). Click the tile. The tree shows what Argo CD created inside the dev environment: a Service, a ServiceAccount, a NetworkPolicy and a Deployment, with a ReplicaSet and a <strong>Pod</strong> below it. Click the Pod to see its state, events and logs.</p>
+<p><strong>5. test follows dev.</strong> Back in Kargo, a minute later the <strong>test</strong> box shows the same Freight. In Argo CD, <code>triage-agent-test</code> turns green too. <strong>prod</strong> stays empty: it waits for a person.</p>
+<p><strong>6. Ask the agent a question.</strong> In your first terminal:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span></code></pre></div>
+<p><strong>Verify:</strong> a JSON reply with an <code>answer</code> and <code>(HTTP 200, ...)</code>. That was a call to Gemini with a keyless identity. The script opens a private tunnel to the agent's Service, the same way the UIs work.</p>
+<aside class="special"><p>Why two tools? <strong>Argo CD</strong> keeps each environment equal to a Git branch; it does not decide <em>what</em> goes into the branch. <strong>Kargo</strong> decides that: it moves one tested image from branch to branch. Git stays the single record of what runs where, and every change has a commit.</p></aside>
 
-<p>Check that the agent runs in the dev vCluster:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">get</span> <span class="pln">pods</span></code></pre></div>
-<p>You should see <code>triage-agent-...</code> <code>Running</code>. Now ask it a question, from inside the dev vCluster:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">curl</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">-X</span> <span class="pln">POST</span> <span class="pln">http://triage-agent/ask</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="str">\
-</span>    <span class="pln">-d</span> <span class="str">&#x27;{&quot;question&quot;:&quot;Where is my order A-1001?&quot;}&#x27;</span></code></pre></div>
-<p><strong>Verify:</strong> JSON with an <code>answer</code>. This was a call to Gemini with a keyless identity.</p>
-<h3>9.6 Promote to prod, by hand</h3>
+<h3>9.6 Promote to prod, by hand (in Kargo)</h3>
 <p>dev and test promote on their own. prod needs a person, on purpose.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">get</span> <span class="pln">promotions</span>
-<span class="pln">./scripts/promote.sh</span> <span class="pln">prod</span>
-<span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">get</span> <span class="pln">promotions</span> <span class="pln">-w</span></code></pre></div>
-<p>Once <code>prod</code> succeeds, check: <code>vc prod kubectl -n agents get pods</code>.</p>
-<h3>9.7 Optional: see it in the Argo CD and Kargo screens</h3>
-<p>This is optional, everything above works from the command line. Open a second Cloud Shell tab, run <code>source ~/gke-agents-workshop/scripts/env.sh</code>, and run one of:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">argocd</span> <span class="pln">port-forward</span> <span class="pln">svc/argocd-server</span> <span class="lit">8080</span><span class="pln">:443</span>
-<span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">kargo</span> <span class="pln">port-forward</span> <span class="pln">svc/kargo-api</span> <span class="lit">8081</span><span class="pln">:80</span></code></pre></div>
-<p>Click <strong>Web Preview</strong> (top right of Cloud Shell), then <strong>Change port</strong>, enter 8080 or 8081. On a laptop, open https://localhost:8080 (Argo CD, accept the self-signed certificate) or http://localhost:8081 (Kargo) instead. Argo CD login is <code>admin</code> with the password from <code>kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d</code>. Kargo login is <code>admin</code> with the password you wrote down.</p>
+<ol>
+<li>In the Kargo pipeline view, click the <strong>prod</strong> box.</li>
+<li>Click <strong>Promote</strong>. Kargo lists the Freight that may go to prod: only the ones that test has verified.</li>
+<li>Pick the Freight (the same name you saw in dev and test) and confirm with <strong>Promote</strong>.</li>
+<li>Watch the same steps run as for dev. Then <strong>Argo CD &gt; <code>triage-agent-prod</code></strong> turns Synced and Healthy.</li>
+</ol>
+<p>Check it answers:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">prod</span></code></pre></div>
+<aside class="warning"><p>If your Kargo version puts the button elsewhere, click the Freight card in the timeline at the top and choose <strong>Promote</strong>, then pick <strong>prod</strong>. Backup from the command line: <code>./scripts/promote.sh prod</code>.</p></aside>
+
+<h3>Backup: the whole step from the command line</h3>
+<p>If a screen does not respond, this script does 9.1 to 9.5 with a check after each part, and stops with a clear message if something is wrong. Add <code>prod</code> to also do 9.6.</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/run-step9.sh</span>
+<span class="pln">./scripts/run-step9.sh</span> <span class="pln">prod</span></code></pre></div>
 <p><strong>If something goes wrong</strong></p>
 <table>
 <thead>
@@ -1068,6 +1212,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">get</span> <span class="pln">hpa</span></code></pre></div>
 <p><strong>Verify:</strong> the HPA shows <code>cpu: &lt;some number&gt;%/60%</code>, with 1 minimum and 4 maximum replicas. If the number shows <code>&lt;unknown&gt;</code>, wait one minute.</p>
 <p>An agent spends most of its time <strong>waiting</strong> for the model, not using CPU. So CPU is a poor signal for an agent. In step 13 you replace this HPA with a KEDA ScaledObject that scales on the number of requests in flight. Keep this one for now, it is the baseline you compare against.</p>
+<aside class="special"><p>Look in <strong>Argo CD &gt; triage-agent-dev</strong>: the HPA is <strong>not</strong> in the tree. You created it by hand, not from Git, so Argo CD does not know it. Notice the difference: everything Argo CD shows has a commit behind it, the HPA does not. (In a real team it would live in Git too.)</p></aside>
+
 <p><strong>If something goes wrong</strong></p>
 <table>
 <thead>
@@ -1089,15 +1235,29 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Use <code>vc dev kubectl ...</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Observe: logs and metrics" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: logs and metrics</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 10</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Observe: logs and metrics" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: logs and metrics</h2><p>Stage: <strong>Operate</strong></p>
 <p><div class="image-container"><img alt="What to look at: logs, metrics, traces" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjMwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjIzMCIgZmlsbD0iI2ZmZiIvPgo8ZyBmb250LXNpemU9IjEzIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KPHRleHQgeD0iMjAiIHk9IjI4IiBmb250LXNpemU9IjE0IiBmaWxsPSIjM0M0MDQzIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPkxvZ3M8L3RleHQ+CjxyZWN0IHg9IjIwIiB5PSI0MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNFNkY0RUEiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMTIwIiB5PSI2NCIgZmlsbD0iIzEzNzMzMyIgZm9udC13ZWlnaHQ9IjUwMCI+QWdlbnQgd3JpdGVzIEpTT048L3RleHQ+PHRleHQgeD0iMTIwIiB5PSI4MiIgZmlsbD0iIzVGNjM2OCIgZm9udC1zaXplPSIxMiI+dG8gc3Rkb3V0PC90ZXh0Pgo8cmVjdCB4PSIzMDAiIHk9IjQwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjU2IiByeD0iNiIgZmlsbD0iI0U4RjBGRSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MDAiIHk9IjY0IiBmaWxsPSIjMTg1QUJDIiBmb250LXdlaWdodD0iNTAwIj5DbG91ZCBMb2dnaW5nPC90ZXh0Pjx0ZXh0IHg9IjQwMCIgeT0iODIiIGZpbGw9IiM1RjYzNjgiIGZvbnQtc2l6ZT0iMTIiPm5vIHNldHVwIG9uIEdLRTwvdGV4dD4KPHJlY3QgeD0iNTgwIiB5PSI0MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0RBRENFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjgwIiB5PSI2NCIgZmlsbD0iIzNDNDA0MyIgZm9udC13ZWlnaHQ9IjUwMCI+TG9ncyBFeHBsb3JlcjwvdGV4dD48dGV4dCB4PSI2ODAiIHk9IjgyIiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj5sYXRlbmN5LCB0b2tlbnMsIGVycm9yczwvdGV4dD4KPHRleHQgeD0iMjAiIHk9IjEzOCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzNDNDA0MyIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5NZXRyaWNzIGFuZCB0b2tlbnM8L3RleHQ+CjxyZWN0IHg9IjIwIiB5PSIxNTAiIHdpZHRoPSIyMDAiIGhlaWdodD0iNTYiIHJ4PSI2IiBmaWxsPSIjRTZGNEVBIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjEyMCIgeT0iMTc0IiBmaWxsPSIjMTM3MzMzIiBmb250LXdlaWdodD0iNTAwIj5BZ2VudCBleHBvc2VzPC90ZXh0Pjx0ZXh0IHg9IjEyMCIgeT0iMTkyIiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj4vbWV0cmljczwvdGV4dD4KPHJlY3QgeD0iMzAwIiB5PSIxNTAiIHdpZHRoPSIyMDAiIGhlaWdodD0iNTYiIHJ4PSI2IiBmaWxsPSIjRThGMEZFIiBzdHJva2U9IiM0Mjg1RjQiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjQwMCIgeT0iMTc0IiBmaWxsPSIjMTg1QUJDIiBmb250LXdlaWdodD0iNTAwIj5NYW5hZ2VkIFByb21ldGhldXM8L3RleHQ+PHRleHQgeD0iNDAwIiB5PSIxOTIiIGZpbGw9IiM1RjYzNjgiIGZvbnQtc2l6ZT0iMTIiPnZpYSBQb2RNb25pdG9yaW5nPC90ZXh0Pgo8cmVjdCB4PSI1ODAiIHk9IjE1MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0RBRENFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjgwIiB5PSIxNzQiIGZpbGw9IiMzQzQwNDMiIGZvbnQtd2VpZ2h0PSI1MDAiPk1ldHJpY3MgRXhwbG9yZXIsIGFsZXJ0czwvdGV4dD48dGV4dCB4PSI2ODAiIHk9IjE5MiIgZmlsbD0iIzVGNjM2OCIgZm9udC1zaXplPSIxMiI+UHJvbVFMPC90ZXh0Pgo8L2c+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMjIwIiB5MT0iNjgiIHgyPSIyOTgiIHkyPSI2OCIvPjxsaW5lIHgxPSI1MDAiIHkxPSI2OCIgeDI9IjU3OCIgeTI9IjY4Ii8+PGxpbmUgeDE9IjIyMCIgeTE9IjE3OCIgeDI9IjI5OCIgeTI9IjE3OCIvPjxsaW5lIHgxPSI1MDAiIHkxPSIxNzgiIHgyPSI1NzgiIHkyPSIxNzgiLz48L2c+Cjwvc3ZnPgo="></div></p>
 <p>When an agent is in production there are three questions: what happened (logs), how much and how fast (metrics), and where did the time go (traces). This step does logs and metrics. Step 12 does traces.</p>
 <h3>Logs</h3>
 <p>GKE sends every container's output to Cloud Logging for free. The agent writes one JSON line per request. For a vCluster pod, the log belongs to the host namespace <code>vcluster-&lt;env&gt;</code>.</p>
+<p><strong>In the console (show this):</strong></p>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/logs/query">Logs Explorer</a>.</li>
+<li>Turn on <strong>Show query</strong> (top right of the query area) and replace the query with:
+   <code>resource.type="k8s_container"
+   resource.labels.namespace_name="vcluster-dev"
+   jsonPayload.message="request ok"</code></li>
+<li>Click <strong>Run query</strong>. One line per question you asked.</li>
+<li>Click a line, then <strong>Expand nested fields</strong>. You see <code>latency_s</code>, <code>tokens_in</code>, <code>tokens_out</code> and <code>model</code> as separate fields. Because they are fields and not plain text, you can filter on them, for example add <code>jsonPayload.latency_s &gt; 5</code> to find slow requests.</li>
+<li>Each line also has a <strong>trace</strong> link. You use it in step 12.</li>
+</ol>
+<p>Backup (command line):</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">logging</span> <span class="kwd">read</span> <span class="str">\
-</span>  <span class="str">&#x27;resource.type=&quot;k8s_container&quot; AND resource.labels.namespace_name=&quot;vcluster-dev&quot; AND resource.labels.container_name=&quot;agent&quot;&#x27;</span> <span class="str">\
-</span>  <span class="pln">--limit</span><span class="pln">=</span><span class="lit">5</span> <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;value(textPayload)&quot;</span> <span class="pln">--freshness</span><span class="pln">=</span><span class="pln">1h</span></code></pre></div>
-<p><strong>Verify:</strong> a few lines for the questions you asked in step 9.</p>
+</span>  <span class="str">&#x27;resource.type=&quot;k8s_container&quot; AND resource.labels.namespace_name=&quot;vcluster-dev&quot; AND jsonPayload.request_id:*&#x27;</span> <span class="str">\
+</span>  <span class="pln">--limit</span><span class="pln">=</span><span class="lit">5</span> <span class="pln">--freshness</span><span class="pln">=</span><span class="pln">1h</span> <span class="str">\
+</span>  <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;table(timestamp.date(&#x27;%H:%M:%S&#x27;),severity,jsonPayload.message,jsonPayload.latency_s,jsonPayload.tokens_in,jsonPayload.tokens_out)&quot;</span></code></pre></div>
+<p><strong>Verify:</strong> a few <code>request ok</code> rows for the questions you asked in step 9, with latency and token counts. The agent logs JSON, so Cloud Logging stores each line as structured fields (<code>jsonPayload</code>) you can filter on.</p>
 <h3>Metrics</h3>
 <p>The agent exposes <code>/metrics</code> in Prometheus format:</p>
 <table>
@@ -1135,7 +1295,15 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
   <span class="pln">sed</span> <span class="str">&quot;</span><span class="str">s/NS/vcluster-</span><span class="str">${</span><span class="pln">E</span><span class="str">}</span><span class="str">/</span><span class="str">&quot;</span> <span class="pln">k8s/30-podmonitoring.yaml</span> <span class="pln">|</span> <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">-</span>
 <span class="kwd">done</span>
 <span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">podmonitoring</span> <span class="pln">-A</span></code></pre></div>
-<p><strong>Verify:</strong> three PodMonitorings. After about a minute, query through the frontend:</p>
+<p><strong>Verify:</strong> three PodMonitorings.</p>
+<p><strong>See the metrics (show this):</strong> wait about two minutes, ask the agent a few questions (<code>./scripts/ask.sh dev</code>), then open <strong>Prometheus</strong> (port 9090 from step 8.7):</p>
+<ol>
+<li>In the query box type <code>agent_requests_total</code> and click <strong>Execute</strong>. The <strong>Table</strong> tab shows one row per environment and status, for example <code>{namespace="vcluster-dev", status="ok"}</code> with a count.</li>
+<li>Change the query to <code>sum(rate(agent_requests_total[5m])) by (namespace)</code> and open the <strong>Graph</strong> tab: requests per second, per environment.</li>
+<li>Try <code>agent_tokens_total</code>. Tokens are what the model bills you for, so this is your cost meter.</li>
+</ol>
+<p>The same data is in the Google Cloud console: <a href="https://console.cloud.google.com/monitoring/metrics-explorer">Metrics Explorer</a>, switch the query editor to <strong>PromQL</strong>, and paste the same query.</p>
+<p>Backup (command line):</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">port-forward</span> <span class="pln">svc/frontend</span> <span class="lit">9090</span><span class="pln">:9090</span> <span class="pln">&gt;/dev/null</span> <span class="lit">2</span><span class="pln">&gt;</span><span class="pln">&amp;</span><span class="lit">1</span> <span class="pln">&amp;</span>
 <span class="pln">sleep</span> <span class="lit">3</span>
 <span class="pln">curl</span> <span class="pln">-s</span> <span class="str">&#x27;http://localhost:9090/api/v1/query?query=sum(agent_requests_total)by(namespace)&#x27;</span> <span class="pln">|</span> <span class="pln">head</span> <span class="pln">-c</span> <span class="lit">600</span><span class="pln">;</span> <span class="kwd">echo</span>
@@ -1172,16 +1340,20 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>gcloud container clusters update agents-platform --location=${REGION} --enable-managed-prometheus</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Observe: traces with OpenTelemetry" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: traces with OpenTelemetry</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 11</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Observe: traces with OpenTelemetry" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: traces with OpenTelemetry</h2><p>Stage: <strong>Operate</strong></p>
 <p><strong>Why:</strong> a metric tells you the request was slow. A <strong>trace</strong> tells you where: waiting for the model, running the tool, or something else.</p>
 <p><strong>What:</strong> OpenTelemetry (OTel) is the standard for traces. The agent has OTel switched on (<code>OTEL_ENABLED=1</code> in the Deployment). It sends spans straight to Cloud Trace using its own identity, which has <code>cloudtrace.agent</code> and nothing more.</p>
 <p><strong>How:</strong> nothing to install. Make some traffic, then look.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">for</span> <span class="pln">i</span> <span class="kwd">in</span> <span class="lit">1</span> <span class="lit">2</span> <span class="lit">3</span><span class="pln">;</span> <span class="kwd">do</span>
-  <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">curl-</span><span class="pln">$i</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">-X</span> <span class="pln">POST</span> <span class="pln">http://triage-agent/ask</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="str">\
-</span>    <span class="pln">-d</span> <span class="str">&#x27;{&quot;question&quot;:&quot;Where is my order A-1001?&quot;}&#x27;</span> <span class="pln">&gt;/dev/null</span>
-<span class="kwd">done</span></code></pre></div>
-<p>Open <a href="https://console.cloud.google.com/traces/list">Cloud Trace</a> in the console. Click a trace. You see one span for the request, one for the model call and one for the tool.</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">for</span> <span class="pln">i</span> <span class="kwd">in</span> <span class="lit">1</span> <span class="lit">2</span> <span class="lit">3</span><span class="pln">;</span> <span class="kwd">do</span> <span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span> <span class="pln">&gt;/dev/null</span><span class="pln">;</span> <span class="kwd">done</span></code></pre></div>
+<p><strong>In the console (show this):</strong></p>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/traces/explorer">Trace Explorer</a>. Each dot on the chart is one request; higher means slower.</li>
+<li>Click a dot (or a row in the list below). A <strong>waterfall</strong> opens: one bar per step of the request, left to right in time.</li>
+<li>Read it from the top: <code>POST /ask</code> is the whole request. Inside it, <code>tool.lookup_order</code> is the order lookup (very short) and <code>llm.generate</code> is the Gemini call (almost the whole bar).</li>
+<li>Click <code>llm.generate</code>. Its attributes show the model and the token counts.</li>
+</ol>
+<p>You can also jump here from a log line: in Logs Explorer, click a <code>request ok</code> line and then <strong>View trace</strong>.</p>
 <p><strong>Verify:</strong> at least three traces are listed. The model call takes most of the time.</p>
 <p><strong>If something goes wrong</strong></p>
 <table>
@@ -1204,7 +1376,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Run <code>./scripts/40-identity.sh</code> and restart: <code>vc dev kubectl -n agents rollout restart deploy triage-agent</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Scale on the right signal with KEDA" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Scale on the right signal with KEDA</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 12</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Scale on the right signal with KEDA" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Scale on the right signal with KEDA</h2><p>Stage: <strong>Operate</strong></p>
 <p><strong>Why:</strong> CPU is a weak signal for an agent, because it mostly waits for the model. The number of requests being handled right now (<code>agent_inflight_requests</code>) is the signal that matches the real load.</p>
 <p><strong>What:</strong> KEDA (Kubernetes Event-driven Autoscaling) reads a query from Prometheus and drives an HPA for you. We install it <strong>inside the dev vCluster</strong>, not on the host, so the other environments are not touched. It reaches the Prometheus frontend through a service that the vCluster copies in from the host (<code>frontend.default.svc</code>, set up in <code>vcluster/common.yaml</code>).</p>
 <p><strong>How:</strong></p>
@@ -1255,13 +1428,20 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>vc dev kubectl get apiservice v1beta1.external.metrics.k8s.io</code>. Restart the KEDA operator: <code>vc dev kubectl -n keda rollout restart deploy</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Load with k6" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Load with k6</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 13</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Load with k6" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Load with k6</h2><p>Stage: <strong>Operate</strong></p>
 <p><strong>Why:</strong> dashboards and autoscalers mean nothing without traffic. We use <a href="https://k6.io/">Grafana k6</a>, an open-source load-testing tool, rather than a loop in a script. k6 gives you a ramp, a steady period, and <strong>thresholds</strong>: the test fails if more than 5 percent of requests fail or if the p95 time is over 8 seconds.</p>
 <p><strong>What:</strong> k6 runs as a Kubernetes Job inside the dev vCluster. So the traffic is real, in-cluster traffic that hits the Service, the same path any client uses. The Job runs as non-root with no ServiceAccount token.</p>
 <p><strong>How:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">create</span> <span class="pln">configmap</span> <span class="pln">k6-script</span> <span class="pln">--from-file</span><span class="pln">=</span><span class="pln">loadtest/script.js</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">create</span> <span class="pln">-f</span> <span class="pln">loadtest/k6-job.yaml</span></code></pre></div>
-<p>The default is 5 virtual users for about 4 minutes. Open a second Cloud Shell tab and watch the scaling:</p>
+<p>The default is 5 virtual users for about 4 minutes.</p>
+<p><strong>Watch it in the UIs (show this):</strong></p>
+<ul>
+<li><strong>Argo CD &gt; triage-agent-dev</strong>: when KEDA adds replicas, new <strong>Pod</strong> boxes appear in the tree under the ReplicaSet, and disappear again after the test.</li>
+<li><strong>Prometheus</strong> (9090): <code>sum(agent_inflight_requests{namespace="vcluster-dev"})</code> on the <strong>Graph</strong> tab: this is the exact number KEDA scales on.</li>
+</ul>
+<p>Or watch from a terminal tab:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">get</span> <span class="pln">hpa,pods</span> <span class="pln">-w</span></code></pre></div>
 <p><strong>Verify:</strong> the number of replicas goes from 1 up to 2 to 4 while k6 runs, and goes back down a couple of minutes after it ends. Read the result:</p>
@@ -1305,11 +1485,19 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>vc dev kubectl -n agents describe scaledobject triage-agent</code>. Use <code>VUS=10</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Dashboards and alerts" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Dashboards and alerts</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 14</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Dashboards and alerts" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Dashboards and alerts</h2><p>Stage: <strong>Operate</strong></p>
 <h3>Grafana</h3>
-<p>Open Grafana from Cloud Shell (optional UI, see 9.7):</p>
+<p>Open <strong>Grafana</strong> (port 3000 from step 8.7). If the tunnel is closed, run <code>./scripts/open-uis.sh</code> again.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">port-forward</span> <span class="pln">svc/grafana</span> <span class="lit">3000</span><span class="pln">:80</span></code></pre></div>
-<p>Use <strong>Web Preview</strong>, port 3000. Log in as <code>admin</code> with the password from step 8.5.</p>
+<p>Log in as <code>admin</code> with the password that <code>./scripts/open-uis.sh</code> printed.</p>
+<p><strong>Fast way: import the ready dashboard.</strong></p>
+<ol>
+<li>In your fork on GitHub open <code>k8s/grafana-dashboard.json</code> and click <strong>Copy raw file</strong> (the copy icon above the file).</li>
+<li>In Grafana open <strong>Dashboards &gt; New &gt; Import</strong>, paste into the <strong>Import via dashboard JSON model</strong> box, and click <strong>Load</strong>, then <strong>Import</strong>.</li>
+<li>The dashboard <strong>Triage agent</strong> opens with four panels. Use the <strong>Environment</strong> list at the top to switch between dev, test and prod.</li>
+</ol>
+<p><strong>Learning way: build it yourself.</strong> Do this if you want to learn how a panel is made. It is the same four panels:</p>
 <ol>
 <li>Open <strong>Explore</strong> on the left. The data source is <code>Managed Prometheus</code>.</li>
 <li>Create a dashboard: <strong>Dashboards &gt; New &gt; New dashboard &gt; Add visualization</strong>. Make four panels. Paste each query in the query box, in code mode:</li>
@@ -1361,6 +1549,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">gcloud</span> <span class="pln">alpha</span> <span class="pln">monitoring</span> <span class="pln">policies</span> <span class="pln">list</span> <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;table(displayName,enabled)&quot;</span></code></pre></div>
 <p>If <code>gcloud alpha</code> asks to install components, answer <code>Y</code>.</p>
 <p><strong>Verify:</strong> both policies are listed with <code>enabled True</code>.</p>
+<p><strong>See them in the console:</strong> open <a href="https://console.cloud.google.com/monitoring/alerting">Monitoring &gt; Alerting</a>. Under <strong>Policies</strong> you see both. Click <strong>triage-agent: PermissionDenied in logs</strong> to read what it watches. In step 18 an incident opens here by itself.</p>
 <aside class="special"><p>These policies have no notification channel, so they show on the console but do not email you. In a real team, add a channel (email, Slack, PagerDuty) in <strong>Monitoring &gt; Alerting &gt; Edit notification channels</strong>.</p></aside>
 
 <p><strong>If something goes wrong</strong></p>
@@ -1394,7 +1583,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Fine. Check <code>gcloud alpha monitoring policies list</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="One door to the model: agentgateway" data-mins="25"><div class="instructions"><div class="inner"><h2 class="step-title">One door to the model: agentgateway</h2><p>Stage: <strong>Secure</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 15</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="One door to the model: agentgateway" data-mins="25"><div class="instructions"><div class="inner"><h2 class="step-title">One door to the model: agentgateway</h2><p>Stage: <strong>Secure</strong></p>
 <p><div class="image-container"><img alt="agentgateway: the gateway holds the model identity and the rules" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjcwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjI3MCIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIxMCIgeT0iMzAiIHdpZHRoPSIxNTAiIGhlaWdodD0iNjQiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9Ijg1LjAiIHk9IjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj50cmlhZ2UtYWdlbnQ8L3RleHQ+PHRleHQgeD0iODUuMCIgeT0iNzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPnlvdXIgUHl0aG9uIGFnZW50PC90ZXh0Pgo8cmVjdCB4PSIzMDAiIHk9IjMwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjY0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MDAuMCIgeT0iNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPmFnZW50Z2F0ZXdheTwvdGV4dD48dGV4dCB4PSI0MDAuMCIgeT0iNzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPm9uZSBkb29yIHRvIHRoZSBtb2RlbDwvdGV4dD4KPHJlY3QgeD0iNjQwIiB5PSIzMCIgd2lkdGg9IjE1MCIgaGVpZ2h0PSI2NCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0VBNDMzNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNzE1LjAiIHk9IjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5WZXJ0ZXggQUk8L3RleHQ+PHRleHQgeD0iNzE1LjAiIHk9Ijc4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyIiBmaWxsPSIjNUY2MzY4Ij5HZW1pbmkgbW9kZWw8L3RleHQ+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMTYwIiB5MT0iNjIiIHgyPSIyOTgiIHkyPSI2MiIvPjxsaW5lIHgxPSI1MDAiIHkxPSI2MiIgeDI9IjYzOCIgeTI9IjYyIi8+PC9nPgo8ZyBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj48dGV4dCB4PSIyMjkiIHk9IjUyIj5PcGVuQUkgQVBJPC90ZXh0Pjx0ZXh0IHg9IjU2OSIgeT0iNTIiPldvcmtsb2FkIElkZW50aXR5PC90ZXh0PjwvZz4KPHRleHQgeD0iNTMwIiB5PSIxNTAiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPlBvbGljaWVzIG9uIHRoZSBnYXRld2F5PC90ZXh0Pgo8cmVjdCB4PSI1MjAiIHk9IjE2MiIgd2lkdGg9IjI3MCIgaGVpZ2h0PSIyNiIgcng9IjQiIGZpbGw9IiNFOEYwRkUiLz48dGV4dCB4PSI1MzIiIHk9IjE4MCIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNDNDA0MyI+UHJvbXB0IGd1YXJkOiBibG9ja3MgY2FyZCBudW1iZXJzICg0MDMpPC90ZXh0Pgo8cmVjdCB4PSI1MjAiIHk9IjE5NCIgd2lkdGg9IjI3MCIgaGVpZ2h0PSIyNiIgcng9IjQiIGZpbGw9IiNFOEYwRkUiLz48dGV4dCB4PSI1MzIiIHk9IjIxMiIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNDNDA0MyI+VG9rZW4gYnVkZ2V0IHBlciBtaW51dGUgKDQyOSk8L3RleHQ+CjxyZWN0IHg9IjUyMCIgeT0iMjI2IiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI2IiByeD0iNCIgZmlsbD0iI0U4RjBGRSIvPjx0ZXh0IHg9IjUzMiIgeT0iMjQ0IiBmb250LXNpemU9IjEyIiBmaWxsPSIjM0M0MDQzIj5NZXRyaWNzLCB0cmFjZXMgYW5kIGFjY2VzcyBsb2dzPC90ZXh0Pgo8L3N2Zz4K"></div></p>
 <p><strong>Why:</strong> right now every agent talks to Gemini directly. That means each agent needs model permissions, and you cannot limit tokens, or block bad prompts, in one place. A gateway fixes that. The agents call the gateway, the gateway calls Gemini.</p>
 <p><strong>What:</strong> <a href="https://agentgateway.dev/">agentgateway</a> is an open-source proxy for AI traffic, built on the Kubernetes <strong>Gateway API</strong>. In this workshop it does three jobs: it holds the model identity, it limits tokens per minute, and it rejects prompts that contain card numbers.</p>
@@ -1414,30 +1604,28 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agentgateway-system</span> <span class="pln">get</span> <span class="pln">gateway,httproute,agentgatewaypolicy</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agentgateway-system</span> <span class="pln">get</span> <span class="pln">pods,svc,sa</span></code></pre></div>
 <p>The gateway is <strong>internal</strong>: it has no public address. Only things inside the VPC can call it.</p>
+<p><strong>See it in the console:</strong> open <a href="https://console.cloud.google.com/kubernetes/gateways">Kubernetes Engine &gt; Gateways, Services &amp; Ingress</a>, tab <strong>Gateways</strong>. <code>agentgateway-proxy</code> is listed with an <strong>internal</strong> IP address (10.x.x.x).</p>
 <p><strong>Verify:</strong> the Gateway shows <code>PROGRAMMED True</code>, and a proxy pod is <code>Running</code>. Take note of the ServiceAccount of the proxy pod.</p>
 <aside class="warning"><p>Step 7 bound <code>aiplatform.user</code> to a ServiceAccount named <code>agentgateway-proxy</code>. If <code>get sa</code> shows a different name for the proxy, rerun the binding with the right name: edit <code>scripts/40-identity.sh</code> and run <code>./scripts/40-identity.sh</code>. Also the Deployment name used below must match what <code>get pods</code> shows.</p></aside>
 
 <h3>16.3 Test it from inside the cluster</h3>
 <p>The gateway has a card-number rule. First a normal question, then one with a fake card number.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">gwtest</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">http://agentgateway-proxy.default.svc/v1/chat/completions</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="str">\
-</span>    <span class="pln">-d</span> <span class="str">&#x27;{&quot;model&quot;:&quot;gemini-3.8-flash&quot;,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;Say hello in five words&quot;}]}&#x27;</span></code></pre></div>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">gateway</span> <span class="str">&quot;Say hello in five words&quot;</span></code></pre></div>
 <p><strong>Verify:</strong> a JSON reply with <code>choices</code>.</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">gwtest2</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">http://agentgateway-proxy.default.svc/v1/chat/completions</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="str">\
-</span>    <span class="pln">-d</span> <span class="str">&#x27;{&quot;model&quot;:&quot;gemini-3.8-flash&quot;,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;My card is 4111 1111 1111 1111&quot;}]}&#x27;</span></code></pre></div>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">gateway</span> <span class="str">&quot;My card is 4111 1111 1111 1111&quot;</span></code></pre></div>
 <p><strong>Verify:</strong> the reply is <code>Rejected: do not send card numbers to the model</code>.</p>
 <h3>16.4 Point the dev agent at the gateway</h3>
 <p>The agent switches to the gateway when the environment variable <code>GATEWAY_URL</code> is set. We set it by hand in dev only. Argo CD is told to ignore this one variable, so it does not undo it.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="kwd">set</span> <span class="pln">env</span> <span class="pln">deployment/triage-agent</span> <span class="str">\
 </span>    <span class="pln">GATEWAY_URL</span><span class="pln">=</span><span class="pln">http://agentgateway-proxy.default.svc/v1/chat/completions</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/triage-agent</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">180s</span></code></pre></div>
-<p>Ask a question as in step 9.5 and check again that there is an <code>answer</code>.</p>
+<p>Ask a question and check again that there is an <code>answer</code>:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span></code></pre></div>
+<p>In <strong>Argo CD &gt; triage-agent-dev</strong> the app stays <strong>Synced</strong>, even though you changed the Deployment by hand: the ApplicationSet tells Argo CD to ignore this one variable. Everything else it would put back.</p>
 <p><strong>Verify the least-privilege result:</strong> the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 18):</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/20-break.sh</span>
 <span class="pln">sleep</span> <span class="lit">90</span>
-<span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">curl-gw</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">-X</span> <span class="pln">POST</span> <span class="pln">http://triage-agent/ask</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="pln">-d</span> <span class="str">&#x27;{&quot;question&quot;:&quot;Where is my order A-1001?&quot;}&#x27;</span>
+<span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span>
 <span class="pln">./scripts/21-fix.sh</span></code></pre></div>
 <aside class="warning"><p>This proves the model path now depends on the gateway's identity. If this check fails with 502, the gateway identity or the Vertex backend is not set correctly. Fix that before step 18, because step 18 expects a clean break. For step 18 you remove the gateway setting again, see there.</p></aside>
 
@@ -1482,7 +1670,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Wait two minutes. <code>kubectl -n agentgateway-system get svc</code></td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Gemini Cloud Assist" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Gemini Cloud Assist</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 16</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Gemini Cloud Assist" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Gemini Cloud Assist</h2><p>Stage: <strong>Operate</strong></p>
 <p><strong>Why:</strong> in steps 18 and 19 Gemini Cloud Assist runs the incident for you. It starts from the alert, reads the logs, metrics and configuration, tells you the root cause, writes the fix and runs it after you approve. You do not read logs by hand and you do not type the fix. This step gets it ready and shows you what normal looks like.</p>
 <p><strong>What:</strong> Gemini Cloud Assist is a Google Cloud service in the console. It has two parts you use:</p>
 <table>
@@ -1550,7 +1739,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Use a personal project</td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Break it: Detect and Diagnose" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Break it: Detect and Diagnose</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 17</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Break it: Detect and Diagnose" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Break it: Detect and Diagnose</h2><p>Stage: <strong>Operate</strong></p>
 <p><div class="image-container"><img alt="The SRE loop: Detect, Diagnose, Remediate, Prevent" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjkwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjI5MCIgZmlsbD0iI2ZmZiIvPgo8ZyB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iNzAiIHI9IjQ4IiBmaWxsPSIjNDI4NUY0Ii8+PHRleHQgeD0iMTAwIiB5PSI3NiIgZmlsbD0iI2ZmZiIgZm9udC1zaXplPSIxNyIgZm9udC13ZWlnaHQ9IjUwMCI+RGV0ZWN0PC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMDAiIGN5PSI3MCIgcj0iNDgiIGZpbGw9IiNFQTQzMzUiLz48dGV4dCB4PSIzMDAiIHk9Ijc2IiBmaWxsPSIjZmZmIiBmb250LXNpemU9IjE3IiBmb250LXdlaWdodD0iNTAwIj5EaWFnbm9zZTwvdGV4dD4KPGNpcmNsZSBjeD0iNTAwIiBjeT0iNzAiIHI9IjQ4IiBmaWxsPSIjRjlBQjAwIi8+PHRleHQgeD0iNTAwIiB5PSI3NiIgZmlsbD0iI2ZmZiIgZm9udC1zaXplPSIxNyIgZm9udC13ZWlnaHQ9IjUwMCI+UmVtZWRpYXRlPC90ZXh0Pgo8Y2lyY2xlIGN4PSI3MDAiIGN5PSI3MCIgcj0iNDgiIGZpbGw9IiMzNEE4NTMiLz48dGV4dCB4PSI3MDAiIHk9Ijc2IiBmaWxsPSIjZmZmIiBmb250LXNpemU9IjE3IiBmb250LXdlaWdodD0iNTAwIj5QcmV2ZW50PC90ZXh0Pgo8L2c+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMTUwIiB5MT0iNzAiIHgyPSIyNDgiIHkyPSI3MCIvPjxsaW5lIHgxPSIzNTAiIHkxPSI3MCIgeDI9IjQ0OCIgeTI9IjcwIi8+PGxpbmUgeDE9IjU1MCIgeTE9IjcwIiB4Mj0iNjQ4IiB5Mj0iNzAiLz48L2c+CjxnIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzQzQwNDMiIHRleHQtYW5jaG9yPSJtaWRkbGUiPgo8dGV4dCB4PSIxMDAiIHk9IjE0NiI+QWxlcnQgZmlyZXMsPC90ZXh0Pjx0ZXh0IHg9IjEwMCIgeT0iMTYyIj5lcnJvciByYXRpbyByaXNlczwvdGV4dD4KPHRleHQgeD0iMzAwIiB5PSIxNDYiPkxvZ3MsIGF1ZGl0IGxvZyw8L3RleHQ+PHRleHQgeD0iMzAwIiB5PSIxNjIiPkdlbWluaSBDbG91ZCBBc3Npc3Q8L3RleHQ+Cjx0ZXh0IHg9IjUwMCIgeT0iMTQ2Ij5SZXN0b3JlIHRoZTwvdGV4dD48dGV4dCB4PSI1MDAiIHk9IjE2MiI+SUFNIGJpbmRpbmc8L3RleHQ+Cjx0ZXh0IHg9IjcwMCIgeT0iMTQ2Ij5BbGVydHMsIFRlcnJhZm9ybSw8L3RleHQ+PHRleHQgeD0iNzAwIiB5PSIxNjIiPnN0YXJ0dXAgY2hlY2s8L3RleHQ+PC9nPgo8cGF0aCBkPSJNNzAwIDE4NSBRNzAwIDI0MCA0MDAgMjQwIFExMDAgMjQwIDEwMCAxODUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2IDQiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPHRleHQgeD0iNDAwIiB5PSIyNzQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPmV2ZXJ5IGluY2lkZW50IG1ha2VzIHRoZSBuZXh0IG9uZSBmYXN0ZXI8L3RleHQ+Cjwvc3ZnPgo="></div></p>
 <p>Now a real incident. You will cause it. Then Gemini Cloud Assist does the work: <strong>Detect, Diagnose, Remediate, Prevent</strong>. You are the approver. The failure is a classic one: the identity lost a permission.</p>
 <p>There are two paths. Use <strong>Path A</strong> if step 17 let you create an investigation. Use <strong>Path B</strong> if it did not. Both end in the same fix.</p>
@@ -1559,15 +1749,17 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="kwd">set</span> <span class="pln">env</span> <span class="pln">deployment/triage-agent</span> <span class="pln">GATEWAY_URL-</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/triage-agent</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">180s</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">delete</span> <span class="pln">job</span> <span class="pln">--all</span> <span class="pln">-n</span> <span class="pln">agents</span>
-<span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">create</span> <span class="pln">-f</span> <span class="pln">loadtest/k6-job.yaml</span></code></pre></div>
-<p>Wait about one minute so the dashboard shows healthy traffic.</p>
+<span class="pln">sed</span> <span class="str">&#x27;s/value: &quot;3m&quot;/value: &quot;15m&quot;/&#x27;</span> <span class="pln">loadtest/k6-job.yaml</span> <span class="pln">&gt;</span> <span class="pln">/tmp/k6-15m.yaml</span>   <span class="com"># 15 minutes of traffic for the incident
+</span><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">create</span> <span class="pln">-f</span> <span class="pln">/tmp/k6-15m.yaml</span></code></pre></div>
+<p>Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard <strong>Triage agent</strong> (step 15) next to this page: <strong>Requests by status</strong> shows only <code>ok</code>.</p>
 <h3>Break it</h3>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/20-break.sh</span></code></pre></div>
 <p>This removes <code>aiplatform.user</code> from the <strong>dev</strong> agent. Prod and test are untouched, because each environment has its own identity. IAM changes take one to two minutes to apply. Do not look at the script output for the cause. That is the job of Cloud Assist.</p>
 <h3>Detect</h3>
 <p>The alert finds the problem for you. Wait three to five minutes.</p>
 <ol>
-<li>Open <a href="https://console.cloud.google.com/monitoring/alerting">Monitoring &gt; Alerting</a>. An incident named <code>triage-agent: PermissionDenied in logs</code> opens. Grafana shows the same: <code>status="error"</code> goes up.</li>
+<li>Watch Grafana first: in <strong>Requests by status</strong> an <code>error</code> line appears and climbs. In <strong>Argo CD</strong>, <code>triage-agent-dev</code> stays green: the deployment is fine, its <em>permission</em> is not. Deploy tools cannot see this kind of failure; observability can.</li>
+<li>Open <a href="https://console.cloud.google.com/monitoring/alerting">Monitoring &gt; Alerting</a>. An incident named <code>triage-agent: PermissionDenied in logs</code> opens.</li>
 <li>Open the incident.</li>
 </ol>
 <h3>Diagnose</h3>
@@ -1630,7 +1822,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td><code>vc prod kubectl -n agents get pods</code> and check that prod's binding in step 7 is untouched</td>
 </tr>
 </tbody>
-</table></div></div></google-codelab-step><google-codelab-step label="Remediate and Prevent" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Remediate and Prevent</h2><p>Stage: <strong>Operate</strong></p>
+</table>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 18</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Remediate and Prevent" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Remediate and Prevent</h2><p>Stage: <strong>Operate</strong></p>
 <h3>Remediate</h3>
 <p>Cloud Assist writes the fix. You read it, then approve it.</p>
 <p><strong>Path A: from the investigation</strong></p>
@@ -1647,8 +1840,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li>Copy the command into Cloud Shell and run it.</li>
 </ol>
 <p>Wait one to two minutes. Then check that requests work again:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">run</span> <span class="pln">curl-fix</span> <span class="pln">--rm</span> <span class="pln">-i</span> <span class="pln">--restart</span><span class="pln">=</span><span class="pln">Never</span> <span class="pln">--image</span><span class="pln">=</span><span class="pln">curlimages/curl:8.23.0</span> <span class="pln">--</span> <span class="str">\
-</span>    <span class="pln">curl</span> <span class="pln">-s</span> <span class="pln">-X</span> <span class="pln">POST</span> <span class="pln">http://triage-agent/ask</span> <span class="pln">-H</span> <span class="str">&#x27;Content-Type: application/json&#x27;</span> <span class="pln">-d</span> <span class="str">&#x27;{&quot;question&quot;:&quot;Where is my order A-1001?&quot;}&#x27;</span></code></pre></div>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/ask.sh</span> <span class="pln">dev</span></code></pre></div>
 <p><strong>Verify:</strong> an <code>answer</code> in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself.</p>
 <aside class="warning"><p>Cloud Assist might suggest something too wide, such as <code>roles/aiplatform.admin</code>, <code>roles/editor</code> or <code>roles/owner</code>. Do not run it. Ask: <em>Use the smallest role that has aiplatform.endpoints.predict.</em> This is the habit that keeps the project safe.</p></aside>
 
@@ -1668,7 +1860,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>Ask for the Terraform too: <em>Write the Terraform for the roles/aiplatform.user binding for this principal.</em> Read it, and keep it only if it matches <code>infra/</code>.</p>
 <aside class="special"><p>Optional, if your project has access: Cloud Assist can also start by itself. In Google Cloud, you can set an alerting policy to trigger Cloud Assist, which then groups related alerts and writes a first root cause with next steps, using its own service account. Read how it is set up in <a href="https://cloud.google.com/cloud-assist/proactive-agents-setup">the proactive agents guide</a> before you try it. It is outside the workshop's tested path.</p></aside>
 
-<p>Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.</p></div></div></google-codelab-step><google-codelab-step label="Security review" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Security review</h2><p>Stage: <strong>Secure</strong></p>
+<p>Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.</p>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 19</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Security review" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Security review</h2><p>Stage: <strong>Secure</strong></p>
 <p>Read this step as the reviewer who has to say yes or no. The question for each point is: what is the worst thing that can happen, and what limits it.</p>
 <h3>Data flows</h3>
 <table>
@@ -1698,7 +1891,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <tr>
 <td>Prometheus</td>
 <td>Agent</td>
-<td>Scrape from the managed collector. Host policy allows <code>gmp-system</code></td>
+<td>Scrape from the managed collector. Host policy allows <code>gke-gmp-system</code> (Autopilot)</td>
 </tr>
 <tr>
 <td>Argo CD</td>
@@ -1854,7 +2047,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">gcloud</span> <span class="pln">iam</span> <span class="pln">service-accounts</span> <span class="pln">list</span> <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;table(email,disabled)&quot;</span>
 <span class="pln">gcloud</span> <span class="pln">projects</span> <span class="pln">get-iam-policy</span> <span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span> <span class="pln">--flatten</span><span class="pln">=</span><span class="str">&quot;bindings[].members&quot;</span> <span class="str">\
 </span>    <span class="pln">--filter</span><span class="pln">=</span><span class="str">&quot;bindings.role:roles/owner OR bindings.role:roles/editor&quot;</span> <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;table(bindings.role,bindings.members)&quot;</span></code></pre></div>
-<p><strong>Verify:</strong> the last command lists only people, no service account, with Owner or Editor.</p></div></div></google-codelab-step><google-codelab-step label="Clean up" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Clean up</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Verify:</strong> the last command lists only people, no service account, with Owner or Editor.</p>
+<p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 20</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Clean up" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Clean up</h2><p>Stage: <strong>Operate</strong></p>
 <p>Do this at the end of the workshop, and again at the end of the day if you stop. It stops the billing.</p>
 <p><strong>Run:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/99-cleanup.sh</span></code></pre></div>

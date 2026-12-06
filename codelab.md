@@ -136,9 +136,20 @@ The pipeline and Kargo both write to Git, so you need your own copy of the repos
 Positive
 : This is least privilege in practice. The token reaches one repository, can only read and write its contents, and expires in a week. A classic token with the `repo` scope would reach every repository you own.
 
-### Checkpoint
+### Check your quota (do this days before, not on the day)
 
-You have: a project ID, Owner access, a public fork with workflows enabled, and a token that is open in a text editor.
+A **quota** is a limit Google Cloud puts on each project, for example how many CPUs it may run at once. New projects and free-trial projects often get **12 vCPUs in total**. The workshop is sized to fit in that (step 8.6 trims the tools), but not in less. When the limit is reached, GKE cannot add machines and new pods wait forever in `Pending`.
+
+1. Open [IAM & Admin > Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas) and make sure your project is selected at the top.
+2. In the **Filter** box type `CPUs (all regions)`. The **Value** column must be **12 or more**.
+3. Clear the filter and type `Persistent Disk SSD (GB)`. Find the row for **us-central1**. The value must be **250 or more**.
+4. If either is lower: tick the row, click **Edit quotas**, ask for 32 CPUs and 500 GB, and submit. Approval can take from minutes to days, which is why you do this early.
+
+Negative
+: On a **free trial** billing account Google does not raise quotas. Click **Upgrade** on the [Billing](https://console.cloud.google.com/billing) page first. Your remaining free credits are kept.
+
+### Checkpoint
+You have: a project ID, Owner access, enough quota, a public fork with workflows enabled, and a token that is open in a text editor.
 
 ## 3. Cloud Shell, the code and the model
 Duration: 0:12:00
@@ -304,7 +315,7 @@ kubectl get nodes
 kubectl get ns
 ```
 
-**Verify:** `kubectl get ns` lists `kube-system`, `default` and `gmp-system`. On Autopilot `kubectl get nodes` may show no nodes or one or two small ones, because nodes appear when pods need them. That is normal.
+**Verify:** `kubectl get ns` lists `kube-system`, `default` and `gke-gmp-system` (where Managed Prometheus runs on Autopilot). On Autopilot `kubectl get nodes` may show no nodes or one or two small ones, because nodes appear when pods need them. That is normal.
 
 Positive
 : The cluster endpoint is public but protected by IAM, so you can reach it from Cloud Shell. The nodes are private. For a real production cluster, also turn on authorized networks and the private endpoint, and use a bastion or Connect Gateway.
@@ -459,15 +470,32 @@ You do not need to change any code. Start it by hand.
 
 1. In your fork open the **Actions** tab, click the workflow **ci** on the left.
 2. Click **Run workflow**, keep the branch `main`, and click the green **Run workflow** button.
-3. Open the run. Wait for all jobs to turn green. This takes about 4 to 6 minutes.
+3. Click the run that appears at the top of the list. Wait for all jobs to turn green. This takes about 4 to 6 minutes.
 
-**Verify:** in Cloud Shell confirm the image and the signature are in the registry.
+### Read the run in GitHub (this is what to show)
+
+The run page shows a small **graph**: three boxes on the left (`scan-code`, `scan-config`, `scan-pipeline`) that run at the same time, and an arrow to `build` on the right. `build` only starts when all three scans are green. That arrow *is* the security gate.
+
+1. Click the **scan-code** box. You see its steps as a list. Click **Secrets in code and history (gitleaks)** to open its log. It ends with `no leaks found`.
+2. Go back and click **build**. Open these steps one by one:
+   - **Run google-github-actions/auth**: the pipeline proves who it is to Google Cloud with a short-lived token. There is no key anywhere.
+   - **Scan the image**: Trivy lists the operating system and Python packages it checked, and how many problems it found (it fails the job on any HIGH or CRITICAL that has a fix).
+   - **Sign the digest**: cosign signs the exact image bytes, not a tag.
+3. At the top of the run page, the **Summary** shows the total time and which commit was built.
+
+### See the image in the Cloud Console
+
+1. Open [Artifact Registry](https://console.cloud.google.com/artifacts) and click the repository **agents**, then the image **triage-agent**.
+2. You see one row per image. The one with the tag `v1.0.N` is your build. Rows without a tag are the signature and the build record that belong to it.
+3. Click the tagged row. Open the **Vulnerabilities** tab: Google scanned the image again on its own when it arrived, because the Container Scanning API is on (Terraform enabled it).
+
+**Verify:** a `triage-agent` image with a tag like `v1.0.1` in the registry.
+
+Backup (command line):
 
 ```
 gcloud artifacts docker images list ${REGISTRY} --include-tags
 ```
-
-You should see `triage-agent` with a tag like `v1.0.1`.
 
 Positive
 : To prove the gates work, make a throwaway branch, add the line `API_KEY = "AKIAIOSFODNN7EXAMPLE"` to `agent/main.py`, and open a pull request. Gitleaks fails the job. Delete the branch afterwards. A pipeline you have never seen fail is a pipeline you cannot trust.
@@ -564,6 +592,13 @@ kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
 kubectl -n argocd rollout status deployment/argocd-applicationset-controller --timeout=300s
 ```
 
+Make the Argo CD web server speak plain HTTP inside the cluster. It is still private (you reach it only through your own tunnel), and Cloud Shell's Web Preview needs plain HTTP:
+
+```
+kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge -p '{"data":{"server.insecure":"true"}}'
+kubectl -n argocd rollout restart deployment argocd-server
+kubectl -n argocd rollout status deployment argocd-server --timeout=180s
+```
 Positive
 : `--server-side` is required. Some Argo CD CRDs are larger than the limit of a normal `kubectl apply`.
 
@@ -592,7 +627,7 @@ Positive
 
 **What:** it runs in host namespace `kargo`. It watches the registry, edits Git, and asks Argo CD to sync. It never touches a cluster itself.
 
-**How:** Kargo needs an admin password hash and a signing key. Make them now, and keep the password to log in to the optional UI.
+**How:** Kargo needs an admin password hash and a signing key. Make them now, and keep the password: you log in to the Kargo UI with it from step 8.7 on.
 
 ```
 export KARGO_PASSWORD=$(openssl rand -base64 16 | tr -d '=+/' | cut -c1-16)
@@ -664,6 +699,52 @@ Read the password back whenever you need it:
 kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
 ```
 
+### 8.6 Right-size the tools for a small quota
+
+On GKE Autopilot you pay for, and your quota counts, what each pod **asks for**. A container that asks for nothing gets **0.5 vCPU and 2 GiB** by default. Argo CD, Kargo and cert-manager ship mostly without asking, so about fifteen small background programs would reserve about 8 vCPUs they never use. This script gives each a realistic size, and turns off two Argo CD parts this workshop does not use (single sign-on and notifications):
+
+```
+./scripts/slim-platform.sh
+```
+
+**Verify:** the last lines show the total requested CPU go down (for example from about 15 to about 8 vCPU) and `pending pods: 0`.
+
+Positive
+: Requests are what the scheduler reserves; limits are the most a pod may use. The script sets small requests and generous limits, so nothing gets slower. This is also how you would run it for real: measure, then right-size.
+
+### 8.7 Open the web UIs
+
+Every tool in this workshop has a web page. You will use them in every step from now on. They run inside the cluster with no public address, so you open a private tunnel to each one from your own terminal.
+
+Open a **second terminal tab** (in Cloud Shell: the **+** next to the tab name), and run:
+
+```
+cd ~/gke-agents-workshop && source scripts/env.sh
+./scripts/open-uis.sh
+```
+
+It prints a table like this, with your own passwords:
+
+| UI | Address | Log in | What it is for |
+|---|---|---|---|
+| Argo CD | http://localhost:8080 | `admin` and the printed password | Shows what is deployed in each environment, and whether it matches Git |
+| Kargo | http://localhost:8081 | **Admin Login**, the password from 8.3 | Shows each image version and moves it from dev to test to prod |
+| Grafana | http://localhost:3000 | `admin` and the printed password | Dashboards: charts of requests, errors, latency and cost |
+| Prometheus | http://localhost:9090 | none | Ask the raw metrics a question and see the answer as a table or graph |
+
+**How to open them.** On a laptop, click the address. In Cloud Shell, click **Web Preview** (the eye icon at the top right of the terminal), then **Change port**, type the port (8080, 8081, 3000 or 9090), and click **Change and Preview**. A new browser tab opens.
+
+Leave this terminal tab open, it keeps the tunnels alive. If a page stops loading later, run `./scripts/open-uis.sh` again.
+
+**First look, 2 minutes each:**
+
+1. **Argo CD** (8080). Log in. The **Applications** page is empty for now. In the left menu open **Settings > Clusters**: only `in-cluster` is listed. In step 9 the three environments appear here.
+2. **Kargo** (8081). Click **Admin Login** and type the Kargo password. The **Projects** page is empty. In step 9 a project with a dev, test, prod pipeline appears.
+3. **Grafana** (3000). Log in. In the left menu open **Connections > Data sources**, click **Managed Prometheus**, scroll down and click **Save & test**. A green message means Grafana can read your metrics.
+4. **Prometheus** (9090). In the query box type `up` and click **Execute**. Each row is one thing Google Managed Prometheus collects metrics from, and `1` means it is reachable.
+
+Negative
+: Write the Argo CD and Grafana passwords next to the Kargo password. You need them again in later steps. `./scripts/open-uis.sh` prints the Argo CD and Grafana passwords again at any time.
 **If something goes wrong**
 
 | What you see | Why | Fix |
@@ -690,6 +771,20 @@ This is where everything meets. Read the picture in your head before you run the
 5. The **test** Stage does the same after dev is healthy.
 6. **prod** waits for a person.
 
+**New words, in one line each:**
+
+| Word | Tool | Means |
+|---|---|---|
+| Application | Argo CD | "Make *this* environment look like *this* folder of *this* Git branch." |
+| Synced / OutOfSync | Argo CD | Does the environment match Git right now? |
+| Healthy | Argo CD | Are the things it created actually running? |
+| Warehouse | Kargo | Watches the image registry for new versions. |
+| Freight | Kargo | One version that can travel through the pipeline (here: one image, by digest). Kargo gives each a funny name, such as `handy-uakari`. |
+| Stage | Kargo | One step of the pipeline: dev, test or prod. |
+| Promotion | Kargo | Moving one Freight into one Stage. Kargo does it by writing a commit to Git. |
+
+Keep the UIs from step 8.7 open: you watch every part of this step in them.
+
 ### 9.1 Register the vClusters in Argo CD
 
 **Why:** Argo CD must know how to reach the API of each vCluster, and it must be allowed to.
@@ -700,6 +795,8 @@ kubectl -n argocd get secret -l argocd.argoproj.io/secret-type=cluster
 ```
 
 **Verify:** three Secrets `cluster-dev`, `cluster-test` and `cluster-prod`.
+
+**See it in Argo CD:** open **Settings > Clusters**. Next to `in-cluster` you now see `vcluster-dev`, `vcluster-test` and `vcluster-prod`. Their status may say *Unknown* until an application uses them.
 
 Positive
 : The Secret holds a client certificate for the vCluster's own admin, not for the host cluster. Argo CD can change things inside the vClusters, and has no rights on the host beyond its own namespace.
@@ -731,7 +828,7 @@ kubectl wait --for=jsonpath='{.status.phase}'=Active namespace/triage-agent --ti
 Now the Secret. Paste your token where it says so:
 
 ```
-read -s -p "Paste your GitHub token and press Enter: " GH_TOKEN; echo
+printf "Paste your GitHub token and press Enter: "; read -rs GH_TOKEN; echo   # works in bash and zsh
 kubectl -n triage-agent create secret generic git-credentials \
     --from-literal=repoURL=${GIT_REPO_URL} \
     --from-literal=username=${GIT_USER} \
@@ -754,65 +851,62 @@ kubectl apply -f .rendered/kargo/stages.yaml
 
 The Argo CD project is a fence: these three vClusters only, this repo only, and only the resource kinds the agent needs. An application that tries to create a ClusterRole is refused.
 
+**See it in the UIs:**
+
+- **Argo CD > Applications:** three tiles appear, `triage-agent-dev`, `triage-agent-test` and `triage-agent-prod`. They show *Unknown* and a message that the branch does not exist. That is expected: Kargo has not created the `stage/*` branches yet.
+- **Kargo:** reload the **Projects** page and click **triage-agent**. You see the pipeline as a picture: the **Warehouse** on the left, then three boxes **dev > test > prod**.
+
 ### 9.5 Watch the first promotion
 
+Everything from here happens by itself. Watch it in this order.
+
+**1. Kargo finds the image (1 to 2 minutes).** In the Kargo pipeline view, a **Freight** card appears at the top, in the *Freight timeline*, with a two-word name. Click it: it holds one image, `triage-agent`, with the tag from step 6 and its `sha256` digest.
+
+**2. dev promotes itself.** The **dev** box shows a progress icon, then the Freight's name and a green **Healthy** / **Verified**. Click the **dev** box and open the promotion to see its steps: *git-clone, kustomize-set-image, kustomize-build, git-commit, git-push, argocd-update*. Each one turns green.
+
+**3. See the commit in GitHub.** In your fork open the **Code** tab, click the branch selector (it says `main`) and pick **`stage/dev`**. It has one file, `manifests.yaml`. Open it and search for `image:`. The value ends in `@sha256:...`: the exact bytes CI scanned and signed. Click the **commits** link (the clock icon): the latest commit message is `promote dev: v1.0.N (...)`, written by Kargo.
+
+**4. Argo CD deploys it.** In **Argo CD > Applications**, `triage-agent-dev` turns **Synced** (green tick) and **Healthy** (green heart). Click the tile. The tree shows what Argo CD created inside the dev environment: a Service, a ServiceAccount, a NetworkPolicy and a Deployment, with a ReplicaSet and a **Pod** below it. Click the Pod to see its state, events and logs.
+
+**5. test follows dev.** Back in Kargo, a minute later the **test** box shows the same Freight. In Argo CD, `triage-agent-test` turns green too. **prod** stays empty: it waits for a person.
+
+**6. Ask the agent a question.** In your first terminal:
+
 ```
-kubectl -n triage-agent get warehouse,freight,stage
+./scripts/ask.sh dev
 ```
 
-**Verify:** after one or two minutes you see one Freight (the image from step 6). Then watch the promotions:
-
-```
-kubectl -n triage-agent get promotions -w
-```
-
-When `dev` shows `Succeeded`, press Ctrl+C. Look at the Argo CD side:
-
-```
-kubectl -n argocd get applications
-```
+**Verify:** a JSON reply with an `answer` and `(HTTP 200, ...)`. That was a call to Gemini with a keyless identity. The script opens a private tunnel to the agent's Service, the same way the UIs work.
 
 Positive
-: At first the three Applications show `Unknown` or an error that the branch does not exist. That is expected. The branches `stage/dev`, `stage/test` and `stage/prod` are created by Kargo's first promotion to each stage. They sync by themselves a minute after the branch appears.
+: Why two tools? **Argo CD** keeps each environment equal to a Git branch; it does not decide *what* goes into the branch. **Kargo** decides that: it moves one tested image from branch to branch. Git stays the single record of what runs where, and every change has a commit.
 
-Check that the agent runs in the dev vCluster:
-
-```
-vc dev kubectl -n agents get pods
-```
-
-You should see `triage-agent-...` `Running`. Now ask it a question, from inside the dev vCluster:
-
-```
-vc dev kubectl -n agents run curl --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' \
-    -d '{"question":"Where is my order A-1001?"}'
-```
-
-**Verify:** JSON with an `answer`. This was a call to Gemini with a keyless identity.
-
-### 9.6 Promote to prod, by hand
+### 9.6 Promote to prod, by hand (in Kargo)
 
 dev and test promote on their own. prod needs a person, on purpose.
 
-```
-kubectl -n triage-agent get promotions
-./scripts/promote.sh prod
-kubectl -n triage-agent get promotions -w
-```
+1. In the Kargo pipeline view, click the **prod** box.
+2. Click **Promote**. Kargo lists the Freight that may go to prod: only the ones that test has verified.
+3. Pick the Freight (the same name you saw in dev and test) and confirm with **Promote**.
+4. Watch the same steps run as for dev. Then **Argo CD > `triage-agent-prod`** turns Synced and Healthy.
 
-Once `prod` succeeds, check: `vc prod kubectl -n agents get pods`.
-
-### 9.7 Optional: see it in the Argo CD and Kargo screens
-
-This is optional, everything above works from the command line. Open a second Cloud Shell tab, run `source ~/gke-agents-workshop/scripts/env.sh`, and run one of:
+Check it answers:
 
 ```
-kubectl -n argocd port-forward svc/argocd-server 8080:443
-kubectl -n kargo port-forward svc/kargo-api 8081:80
+./scripts/ask.sh prod
 ```
 
-Click **Web Preview** (top right of Cloud Shell), then **Change port**, enter 8080 or 8081. On a laptop, open https://localhost:8080 (Argo CD, accept the self-signed certificate) or http://localhost:8081 (Kargo) instead. Argo CD login is `admin` with the password from `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Kargo login is `admin` with the password you wrote down.
+Negative
+: If your Kargo version puts the button elsewhere, click the Freight card in the timeline at the top and choose **Promote**, then pick **prod**. Backup from the command line: `./scripts/promote.sh prod`.
+
+### Backup: the whole step from the command line
+
+If a screen does not respond, this script does 9.1 to 9.5 with a check after each part, and stops with a clear message if something is wrong. Add `prod` to also do 9.6.
+
+```
+./scripts/run-step9.sh
+./scripts/run-step9.sh prod
+```
 
 **If something goes wrong**
 
@@ -846,12 +940,17 @@ vc dev kubectl -n agents get hpa
 
 An agent spends most of its time **waiting** for the model, not using CPU. So CPU is a poor signal for an agent. In step 13 you replace this HPA with a KEDA ScaledObject that scales on the number of requests in flight. Keep this one for now, it is the baseline you compare against.
 
+Positive
+: Look in **Argo CD > triage-agent-dev**: the HPA is **not** in the tree. You created it by hand, not from Git, so Argo CD does not know it. Notice the difference: everything Argo CD shows has a commit behind it, the HPA does not. (In a real team it would live in Git too.)
+
 **If something goes wrong**
 
 | What you see | Why | Fix |
 |---|---|---|
 | `<unknown>/60%` forever | No metrics server | `vc dev kubectl -n kube-system get pods`. Confirm `integrations.metricsServer.enabled: true` in `vcluster/common.yaml`, then run `./scripts/35-vclusters.sh` |
 | `no matches for kind HorizontalPodAutoscaler` | Command ran on the host | Use `vc dev kubectl ...` |
+
+**Backup (command line):** `./scripts/run-steps.sh 10` does this step with a check after each part.
 
 ## 11. Observe: logs and metrics
 Duration: 0:15:00
@@ -866,13 +965,29 @@ When an agent is in production there are three questions: what happened (logs), 
 
 GKE sends every container's output to Cloud Logging for free. The agent writes one JSON line per request. For a vCluster pod, the log belongs to the host namespace `vcluster-<env>`.
 
+**In the console (show this):**
+
+1. Open [Logs Explorer](https://console.cloud.google.com/logs/query).
+2. Turn on **Show query** (top right of the query area) and replace the query with:
+   ```
+   resource.type="k8s_container"
+   resource.labels.namespace_name="vcluster-dev"
+   jsonPayload.message="request ok"
+   ```
+3. Click **Run query**. One line per question you asked.
+4. Click a line, then **Expand nested fields**. You see `latency_s`, `tokens_in`, `tokens_out` and `model` as separate fields. Because they are fields and not plain text, you can filter on them, for example add `jsonPayload.latency_s > 5` to find slow requests.
+5. Each line also has a **trace** link. You use it in step 12.
+
+Backup (command line):
+
 ```
 gcloud logging read \
-  'resource.type="k8s_container" AND resource.labels.namespace_name="vcluster-dev" AND resource.labels.container_name="agent"' \
-  --limit=5 --format="value(textPayload)" --freshness=1h
+  'resource.type="k8s_container" AND resource.labels.namespace_name="vcluster-dev" AND jsonPayload.request_id:*' \
+  --limit=5 --freshness=1h \
+  --format="table(timestamp.date('%H:%M:%S'),severity,jsonPayload.message,jsonPayload.latency_s,jsonPayload.tokens_in,jsonPayload.tokens_out)"
 ```
 
-**Verify:** a few lines for the questions you asked in step 9.
+**Verify:** a few `request ok` rows for the questions you asked in step 9, with latency and token counts. The agent logs JSON, so Cloud Logging stores each line as structured fields (`jsonPayload`) you can filter on.
 
 ### Metrics
 
@@ -895,7 +1010,17 @@ done
 kubectl get podmonitoring -A
 ```
 
-**Verify:** three PodMonitorings. After about a minute, query through the frontend:
+**Verify:** three PodMonitorings.
+
+**See the metrics (show this):** wait about two minutes, ask the agent a few questions (`./scripts/ask.sh dev`), then open **Prometheus** (port 9090 from step 8.7):
+
+1. In the query box type `agent_requests_total` and click **Execute**. The **Table** tab shows one row per environment and status, for example `{namespace="vcluster-dev", status="ok"}` with a count.
+2. Change the query to `sum(rate(agent_requests_total[5m])) by (namespace)` and open the **Graph** tab: requests per second, per environment.
+3. Try `agent_tokens_total`. Tokens are what the model bills you for, so this is your cost meter.
+
+The same data is in the Google Cloud console: [Metrics Explorer](https://console.cloud.google.com/monitoring/metrics-explorer), switch the query editor to **PromQL**, and paste the same query.
+
+Backup (command line):
 
 ```
 kubectl -n monitoring port-forward svc/frontend 9090:9090 >/dev/null 2>&1 &
@@ -915,6 +1040,8 @@ kill %1
 | `permission denied` in the frontend log | `monitoring.viewer` is not bound | Run `./scripts/40-identity.sh`, then `kubectl -n monitoring rollout restart deploy frontend` |
 | No PodMonitoring resource type | Managed collection is off | `gcloud container clusters update agents-platform --location=${REGION} --enable-managed-prometheus` |
 
+**Backup (command line):** `./scripts/run-steps.sh 11` does this step with a check after each part.
+
 ## 12. Observe: traces with OpenTelemetry
 Duration: 0:10:00
 
@@ -927,14 +1054,17 @@ Stage: **Operate**
 **How:** nothing to install. Make some traffic, then look.
 
 ```
-for i in 1 2 3; do
-  vc dev kubectl -n agents run curl-$i --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' \
-    -d '{"question":"Where is my order A-1001?"}' >/dev/null
-done
+for i in 1 2 3; do ./scripts/ask.sh dev >/dev/null; done
 ```
 
-Open [Cloud Trace](https://console.cloud.google.com/traces/list) in the console. Click a trace. You see one span for the request, one for the model call and one for the tool.
+**In the console (show this):**
+
+1. Open [Trace Explorer](https://console.cloud.google.com/traces/explorer). Each dot on the chart is one request; higher means slower.
+2. Click a dot (or a row in the list below). A **waterfall** opens: one bar per step of the request, left to right in time.
+3. Read it from the top: `POST /ask` is the whole request. Inside it, `tool.lookup_order` is the order lookup (very short) and `llm.generate` is the Gemini call (almost the whole bar).
+4. Click `llm.generate`. Its attributes show the model and the token counts.
+
+You can also jump here from a log line: in Logs Explorer, click a `request ok` line and then **View trace**.
 
 **Verify:** at least three traces are listed. The model call takes most of the time.
 
@@ -944,6 +1074,8 @@ Open [Cloud Trace](https://console.cloud.google.com/traces/list) in the console.
 |---|---|---|
 | No traces | The Cloud Trace API is off | `gcloud services enable cloudtrace.googleapis.com` |
 | No traces, `403` in agent logs | `cloudtrace.agent` is not bound | Run `./scripts/40-identity.sh` and restart: `vc dev kubectl -n agents rollout restart deploy triage-agent` |
+
+**Backup (command line):** `./scripts/run-steps.sh 12` does this step with a check after each part.
 
 ## 13. Scale on the right signal with KEDA
 Duration: 0:15:00
@@ -987,6 +1119,8 @@ We prove it works in the next step with load.
 | `no matches for kind ScaledObject` | KEDA CRDs are not ready | Wait 30 seconds and repeat |
 | `external.metrics.k8s.io` not available | The KEDA metrics API is not registered inside this vCluster | `vc dev kubectl get apiservice v1beta1.external.metrics.k8s.io`. Restart the KEDA operator: `vc dev kubectl -n keda rollout restart deploy` |
 
+**Backup (command line):** `./scripts/run-steps.sh 13` does this step with a check after each part.
+
 ## 14. Load with k6
 Duration: 0:12:00
 
@@ -1003,7 +1137,14 @@ vc dev kubectl -n agents create configmap k6-script --from-file=loadtest/script.
 vc dev kubectl create -f loadtest/k6-job.yaml
 ```
 
-The default is 5 virtual users for about 4 minutes. Open a second Cloud Shell tab and watch the scaling:
+The default is 5 virtual users for about 4 minutes.
+
+**Watch it in the UIs (show this):**
+
+- **Argo CD > triage-agent-dev**: when KEDA adds replicas, new **Pod** boxes appear in the tree under the ReplicaSet, and disappear again after the test.
+- **Prometheus** (9090): `sum(agent_inflight_requests{namespace="vcluster-dev"})` on the **Graph** tab: this is the exact number KEDA scales on.
+
+Or watch from a terminal tab:
 
 ```
 cd ~/gke-agents-workshop && source scripts/env.sh
@@ -1031,6 +1172,8 @@ Positive
 | All requests fail with 502 | The model call fails | Look at the agent logs. Check step 7 and step 3's model check |
 | No scale up | KEDA is not ready or threshold is high | `vc dev kubectl -n agents describe scaledobject triage-agent`. Use `VUS=10` |
 
+**Backup (command line):** `./scripts/run-steps.sh 14` does this step with a check after each part.
+
 ## 15. Dashboards and alerts
 Duration: 0:20:00
 
@@ -1038,13 +1181,21 @@ Stage: **Operate**
 
 ### Grafana
 
-Open Grafana from Cloud Shell (optional UI, see 9.7):
+Open **Grafana** (port 3000 from step 8.7). If the tunnel is closed, run `./scripts/open-uis.sh` again.
 
 ```
 kubectl -n monitoring port-forward svc/grafana 3000:80
 ```
 
-Use **Web Preview**, port 3000. Log in as `admin` with the password from step 8.5.
+Log in as `admin` with the password that `./scripts/open-uis.sh` printed.
+
+**Fast way: import the ready dashboard.**
+
+1. In your fork on GitHub open `k8s/grafana-dashboard.json` and click **Copy raw file** (the copy icon above the file).
+2. In Grafana open **Dashboards > New > Import**, paste into the **Import via dashboard JSON model** box, and click **Load**, then **Import**.
+3. The dashboard **Triage agent** opens with four panels. Use the **Environment** list at the top to switch between dev, test and prod.
+
+**Learning way: build it yourself.** Do this if you want to learn how a panel is made. It is the same four panels:
 
 1. Open **Explore** on the left. The data source is `Managed Prometheus`.
 2. Create a dashboard: **Dashboards > New > New dashboard > Add visualization**. Make four panels. Paste each query in the query box, in code mode:
@@ -1079,6 +1230,8 @@ If `gcloud alpha` asks to install components, answer `Y`.
 
 **Verify:** both policies are listed with `enabled True`.
 
+**See them in the console:** open [Monitoring > Alerting](https://console.cloud.google.com/monitoring/alerting). Under **Policies** you see both. Click **triage-agent: PermissionDenied in logs** to read what it watches. In step 18 an incident opens here by itself.
+
 Positive
 : These policies have no notification channel, so they show on the console but do not email you. In a real team, add a channel (email, Slack, PagerDuty) in **Monitoring > Alerting > Edit notification channels**.
 
@@ -1090,6 +1243,8 @@ Positive
 | Grafana pod `CrashLoopBackOff` | The Secret is missing | Redo 8.5 and check `kubectl -n monitoring get secret grafana-admin` |
 | `gcloud alpha` command not found | Cloud Shell uses a minimal image | `gcloud components install alpha` |
 | `Policy ... already exists` | You ran it twice | Fine. Check `gcloud alpha monitoring policies list` |
+
+**Backup (command line):** `./scripts/run-steps.sh 15` does this step with a check after each part.
 
 ## 16. One door to the model: agentgateway
 Duration: 0:25:00
@@ -1129,6 +1284,8 @@ kubectl -n agentgateway-system get pods,svc,sa
 
 The gateway is **internal**: it has no public address. Only things inside the VPC can call it.
 
+**See it in the console:** open [Kubernetes Engine > Gateways, Services & Ingress](https://console.cloud.google.com/kubernetes/gateways), tab **Gateways**. `agentgateway-proxy` is listed with an **internal** IP address (10.x.x.x).
+
 **Verify:** the Gateway shows `PROGRAMMED True`, and a proxy pod is `Running`. Take note of the ServiceAccount of the proxy pod.
 
 Negative
@@ -1139,17 +1296,13 @@ Negative
 The gateway has a card-number rule. First a normal question, then one with a fake card number.
 
 ```
-vc dev kubectl -n agents run gwtest --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s http://agentgateway-proxy.default.svc/v1/chat/completions -H 'Content-Type: application/json' \
-    -d '{"model":"gemini-3.8-flash","messages":[{"role":"user","content":"Say hello in five words"}]}'
+./scripts/ask.sh gateway "Say hello in five words"
 ```
 
 **Verify:** a JSON reply with `choices`.
 
 ```
-vc dev kubectl -n agents run gwtest2 --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s http://agentgateway-proxy.default.svc/v1/chat/completions -H 'Content-Type: application/json' \
-    -d '{"model":"gemini-3.8-flash","messages":[{"role":"user","content":"My card is 4111 1111 1111 1111"}]}'
+./scripts/ask.sh gateway "My card is 4111 1111 1111 1111"
 ```
 
 **Verify:** the reply is `Rejected: do not send card numbers to the model`.
@@ -1164,15 +1317,20 @@ vc dev kubectl -n agents set env deployment/triage-agent \
 vc dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s
 ```
 
-Ask a question as in step 9.5 and check again that there is an `answer`.
+Ask a question and check again that there is an `answer`:
+
+```
+./scripts/ask.sh dev
+```
+
+In **Argo CD > triage-agent-dev** the app stays **Synced**, even though you changed the Deployment by hand: the ApplicationSet tells Argo CD to ignore this one variable. Everything else it would put back.
 
 **Verify the least-privilege result:** the agent now does not call Vertex AI directly. The call is made by the gateway's identity. Remove the dev agent's own permission, ask a question, and see it still work. Then put it back (you use this removal on purpose in step 18):
 
 ```
 ./scripts/20-break.sh
 sleep 90
-vc dev kubectl -n agents run curl-gw --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' -d '{"question":"Where is my order A-1001?"}'
+./scripts/ask.sh dev
 ./scripts/21-fix.sh
 ```
 
@@ -1189,6 +1347,8 @@ Negative
 | `403 ... aiplatform` from the gateway | The proxy ServiceAccount has no role | Fix the name and run `./scripts/40-identity.sh` (see the note in 16.2) |
 | `Could not resolve host agentgateway-proxy.default.svc` | The service copy into the vCluster is missing | `vc dev kubectl get svc -n default`. Check `replicateServices` and run `./scripts/35-vclusters.sh` |
 | Gateway has no IP | Internal load balancer not yet ready | Wait two minutes. `kubectl -n agentgateway-system get svc` |
+
+**Backup (command line):** `./scripts/run-steps.sh 16` does this step with a check after each part.
 
 ## 17. Gemini Cloud Assist
 Duration: 0:10:00
@@ -1229,6 +1389,8 @@ Negative
 | Permission error on **Create** | Missing role | `roles/geminicloudassist.investigationCreator`, step 3 |
 | Not available in your organization | Admin policy | Use a personal project |
 
+**Backup (command line):** `./scripts/run-steps.sh 17` does this step with a check after each part. It pauses at each console step and checks the result.
+
 ## 18. Break it: Detect and Diagnose
 Duration: 0:20:00
 
@@ -1248,10 +1410,11 @@ For this exercise, the dev agent should call the model directly with its own ide
 vc dev kubectl -n agents set env deployment/triage-agent GATEWAY_URL-
 vc dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s
 vc dev kubectl delete job --all -n agents
-vc dev kubectl create -f loadtest/k6-job.yaml
+sed 's/value: "3m"/value: "15m"/' loadtest/k6-job.yaml > /tmp/k6-15m.yaml   # 15 minutes of traffic for the incident
+vc dev kubectl create -f /tmp/k6-15m.yaml
 ```
 
-Wait about one minute so the dashboard shows healthy traffic.
+Wait about one minute so the dashboard shows healthy traffic. Open the Grafana dashboard **Triage agent** (step 15) next to this page: **Requests by status** shows only `ok`.
 
 ### Break it
 
@@ -1265,8 +1428,9 @@ This removes `aiplatform.user` from the **dev** agent. Prod and test are untouch
 
 The alert finds the problem for you. Wait three to five minutes.
 
-1. Open [Monitoring > Alerting](https://console.cloud.google.com/monitoring/alerting). An incident named `triage-agent: PermissionDenied in logs` opens. Grafana shows the same: `status="error"` goes up.
-2. Open the incident.
+1. Watch Grafana first: in **Requests by status** an `error` line appears and climbs. In **Argo CD**, `triage-agent-dev` stays green: the deployment is fine, its *permission* is not. Deploy tools cannot see this kind of failure; observability can.
+2. Open [Monitoring > Alerting](https://console.cloud.google.com/monitoring/alerting). An incident named `triage-agent: PermissionDenied in logs` opens.
+3. Open the incident.
 
 ### Diagnose
 
@@ -1313,6 +1477,8 @@ An empty result confirms Cloud Assist is right. The permission is gone.
 | The investigation names another cause | Results can differ between runs, or the time range is wrong | Click **Edit**, set the start time to when you ran `20-break.sh`, and run it again |
 | Prod also fails | Something else is wrong | `vc prod kubectl -n agents get pods` and check that prod's binding in step 7 is untouched |
 
+**Backup (command line):** `./scripts/run-steps.sh 18` does this step with a check after each part. It pauses at each console step and checks the result.
+
 ## 19. Remediate and Prevent
 Duration: 0:12:00
 
@@ -1338,8 +1504,7 @@ Cloud Assist writes the fix. You read it, then approve it.
 Wait one to two minutes. Then check that requests work again:
 
 ```
-vc dev kubectl -n agents run curl-fix --rm -i --restart=Never --image=curlimages/curl:8.23.0 -- \
-    curl -s -X POST http://triage-agent/ask -H 'Content-Type: application/json' -d '{"question":"Where is my order A-1001?"}'
+./scripts/ask.sh dev
 ```
 
 **Verify:** an `answer` in the reply, the error panel on Grafana falls, and the incident in Monitoring closes by itself.
@@ -1373,6 +1538,8 @@ Positive
 
 Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.
 
+**Backup (command line):** `./scripts/run-steps.sh 19` does this step with a check after each part. It pauses at each console step and checks the result.
+
 ## 20. Security review
 Duration: 0:20:00
 
@@ -1387,7 +1554,7 @@ Read this step as the reviewer who has to say yes or no. The question for each p
 | User or k6 | Agent Service | Inside the vCluster. A NetworkPolicy allows the same namespace only |
 | Agent | Gemini (or the gateway) | Workload Identity, no key. TLS. Per-environment identity |
 | Agent | Cloud Trace | Workload Identity, `cloudtrace.agent` only |
-| Prometheus | Agent | Scrape from the managed collector. Host policy allows `gmp-system` |
+| Prometheus | Agent | Scrape from the managed collector. Host policy allows `gke-gmp-system` (Autopilot) |
 | Argo CD | vCluster APIs | Client certificate for that vCluster. Host policy allows `argocd` |
 | Kargo | Registry | Workload Identity, read only |
 | Kargo | Git | A token for one repo, contents only, 7 days |
@@ -1438,6 +1605,8 @@ gcloud projects get-iam-policy ${PROJECT_ID} --flatten="bindings[].members" \
 ```
 
 **Verify:** the last command lists only people, no service account, with Owner or Editor.
+
+**Backup (command line):** `./scripts/run-steps.sh 20` does this step with a check after each part.
 
 ## 21. Clean up
 Duration: 0:10:00

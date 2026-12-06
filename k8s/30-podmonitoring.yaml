@@ -6,4 +6,4 @@ kind: PodMonitoring
 metadata: {name: triage-agent, namespace: NS}
 spec:
   selector: {matchLabels: {app: triage-agent}}
-  endpoints: [{port: 8080, path: /metrics, interval: 30s}]
+  endpoints: [{port: 8080, path: /metrics/, interval: 30s}]   # the app serves /metrics/ (/metrics redirects)

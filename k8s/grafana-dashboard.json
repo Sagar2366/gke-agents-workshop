@@ -1,0 +1,157 @@
+{
+  "uid": "triage-agent",
+  "title": "Triage agent",
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Data source"
+      },
+      {
+        "name": "env",
+        "type": "custom",
+        "label": "Environment",
+        "query": "vcluster-dev,vcluster-test,vcluster-prod",
+        "current": {
+          "text": "vcluster-dev",
+          "value": "vcluster-dev"
+        },
+        "options": [
+          {
+            "text": "vcluster-dev",
+            "value": "vcluster-dev",
+            "selected": true
+          },
+          {
+            "text": "vcluster-test",
+            "value": "vcluster-test",
+            "selected": false
+          },
+          {
+            "text": "vcluster-prod",
+            "value": "vcluster-prod",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests by status (is it working?)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(agent_requests_total{namespace=\"$env\"}[2m])) by (status)",
+          "editorMode": "code",
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "p95 latency in seconds (are users waiting?)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(agent_request_seconds_bucket{namespace=\"$env\"}[2m])) by (le))",
+          "editorMode": "code",
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Tokens per second (what it costs)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(agent_tokens_total{namespace=\"$env\"}[2m])) by (kind)",
+          "editorMode": "code",
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Requests in flight (the signal KEDA scales on)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(agent_inflight_requests{namespace=\"$env\"})",
+          "editorMode": "code",
+          "legendFormat": "__auto"
+        }
+      ]
+    }
+  ]
+}
