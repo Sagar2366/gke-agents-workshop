@@ -259,6 +259,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li>Use a project that has billing enabled. If you need one, <a href="https://console.cloud.google.com/projectcreate">create a project</a> and <a href="https://console.cloud.google.com/billing">enable billing</a>. Credits count as billing.</li>
 <li>Write down the <strong>project ID</strong> (not the project name). It is on the console dashboard.</li>
 </ol>
+<p>Use <strong>one Google account</strong> for everything: the console, Cloud Shell or <code>gcloud</code>, and Cloud Assist. If your browser is signed in to several accounts, check the profile picture at the top right of the console (an <code>authuser=1</code> in the address bar means the second account). The roles in step 3 are given to the account <code>gcloud</code> uses, so the console must be the same account, or Cloud Assist says you have no access.</p>
 <p>You need the <strong>Owner</strong> role on the project. In a shared company project, ask for a sandbox project instead. Terraform creates identities and IAM bindings, and those need Owner.</p>
 <h3>GitHub fork</h3>
 <p>The pipeline and Kargo both write to Git, so you need your own copy of the repository.</p>

@@ -115,6 +115,8 @@ Do these things once, in the browser, before you open a terminal.
 2. Use a project that has billing enabled. If you need one, [create a project](https://console.cloud.google.com/projectcreate) and [enable billing](https://console.cloud.google.com/billing). Credits count as billing.
 3. Write down the **project ID** (not the project name). It is on the console dashboard.
 
+Use **one Google account** for everything: the console, Cloud Shell or `gcloud`, and Cloud Assist. If your browser is signed in to several accounts, check the profile picture at the top right of the console (an `authuser=1` in the address bar means the second account). The roles in step 3 are given to the account `gcloud` uses, so the console must be the same account, or Cloud Assist says you have no access.
+
 You need the **Owner** role on the project. In a shared company project, ask for a sandbox project instead. Terraform creates identities and IAM bindings, and those need Owner.
 
 ### GitHub fork
