@@ -17,10 +17,45 @@ You are the SRE who puts a small AI agent (Python, calls Gemini, one order-looku
 
 ### How to use this codelab
 
-- Run the steps in order.
-- If a **Verify** fails, use the **If something goes wrong** table in that step.
-- New terminal tab, or Cloud Shell restarted? Run `cd ~/gke-agents-workshop && source scripts/env.sh`.
-- Short on time? Each step from 10 on has a **Backup (command line)** script.
+You work in two places. Each step starts with **Where**, so you always know which one.
+
+| Place | What it is | You use it to |
+|---|---|---|
+| **Terminal** | Cloud Shell: a black command window at the bottom of the Google Cloud page | paste and run commands |
+| **Browser tabs** | normal web pages: Google Cloud Console, GitHub, and the tool pages | click and look |
+
+**Keep three terminal tabs** (from step 8 on). In Cloud Shell, the **+** next to the tab name opens a new one.
+
+| Tab | For |
+|---|---|
+| **Tab 1** | all the commands in this codelab |
+| **Tab 2** | `./scripts/open-uis.sh` (keeps the tool pages open, leave it running) |
+| **Tab 3** | `./scripts/traffic.sh` (sends test questions, step 13 and step 16) |
+
+**Every step, the same rhythm:**
+
+1. Read **Where** and **You will** at the top.
+2. Copy a grey box with the **copy icon** (top right of the box), paste it in the terminal, press **Enter**.
+3. Wait until the command finishes (you see the `$` prompt again).
+4. Compare with **Verify**. Same? Click **Next** (bottom right). Different? Use **If something goes wrong** at the end of the step.
+
+**New terminal tab, or Cloud Shell restarted?** Always run this first:
+
+```
+cd ~/gke-agents-workshop && source scripts/env.sh
+```
+
+**Stuck?** Use the step's **If something goes wrong** table. From step 10 on, each step also has a **Backup** script that does it for you. Still stuck: raise your hand.
+
+**Words you will see**
+
+| Word | Means |
+|---|---|
+| Project | your space in Google Cloud. Everything you create lives in it |
+| Cluster | a group of machines that runs your apps (here: GKE) |
+| Pod | one running copy of an app |
+| Repository (repo) | a folder of code on GitHub. A **fork** is your own copy |
+| Port | a number that picks one web page on your computer, like `8080` |
 
 ### How long does this take
 
@@ -102,13 +137,32 @@ Duration: 0:10:00
 
 Stage: **Plan**
 
+**Where:** Browser (Google Cloud Console and GitHub)
+
+**You will:** have a project, enough quota, your own copy of the code, and a GitHub token
+
 Do these things once, in the browser, before you open a terminal.
 
 ### Google account and project
 
-1. Sign in to the [Google Cloud Console](https://console.cloud.google.com/). A personal Google account works best.
-2. Use a project with billing on: [create a project](https://console.cloud.google.com/projectcreate), [enable billing](https://console.cloud.google.com/billing).
-3. Write down the **project ID**.
+**A. Sign in**
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com/) and sign in with your Google account (a personal Gmail works best).
+2. First time? Tick the terms box and click **Agree and continue**.
+
+**B. Create a project**
+
+1. Open [console.cloud.google.com/projectcreate](https://console.cloud.google.com/projectcreate).
+2. **Project name:** `gke-agents-workshop`. Under the name you see the **Project ID** (for example `gke-agents-workshop-482913`). **Copy it into your notes**: you need it in step 3.
+3. **Location:** leave as it is. Click **Create**.
+4. Wait about 20 seconds. A bell notification says it is ready. Click **Select project**.
+5. Check: the box at the top left of the console now shows your project name.
+
+**C. Turn on billing** (needed even with free credits)
+
+1. Open [console.cloud.google.com/billing/linkedaccount](https://console.cloud.google.com/billing/linkedaccount). Check your project is selected at the top.
+2. If it says **This project has no billing account**: click **Link a billing account**, pick your billing account (a credit coupon from the organizers shows up here as its own account), click **Set account**.
+3. Check: the page shows a billing account name. Done.
 
 Use **one Google account** everywhere: console, Cloud Shell and `gcloud`. Check the picture at the top right of the console.
 
@@ -116,16 +170,27 @@ You need the **Owner** role on the project. In a shared company project, ask for
 
 ### GitHub fork
 
-The pipeline and Kargo both write to Git, so you need your own copy of the repository.
+You need your own copy (a **fork**) of the code on GitHub. No GitHub account? Create one free at [github.com/signup](https://github.com/signup).
 
-1. Open the workshop repository on GitHub and click **Fork**. Keep the name `gke-agents-workshop`. Leave the fork **public**. Argo CD then needs no credential to read it.
-2. In your fork open **Actions** and click **I understand my workflows, enable them**. GitHub disables workflows in new forks until you do this.
-3. Create a token for Kargo, which pushes the `stage/*` branches to your fork. Open **GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
-   - Name: `workshop`
-   - Expiration: 7 days
-   - Repository access: **Only select repositories**, then pick your fork
-   - Permissions, Repository permissions: **Contents: Read and write**. Leave everything else at No access.
-4. Copy the token and keep it open in a text editor. You paste it once, in step 9.3. GitHub shows it only once.
+**A. Fork the repository**
+
+1. Open [github.com/Sagar2366/gke-agents-workshop](https://github.com/Sagar2366/gke-agents-workshop).
+2. Click **Fork** (top right).
+3. Keep the name `gke-agents-workshop` and leave **Copy the main branch only** ticked. Click **Create fork**.
+4. You are now on **your** copy: the address is `github.com/YOUR-USER/gke-agents-workshop`.
+
+**B. Turn on the pipeline**
+
+1. In your fork, click the **Actions** tab.
+2. Click the green **I understand my workflows, go ahead and enable them**.
+
+**C. Make a token for Kargo** (Kargo uses it in step 9 to write to your fork)
+
+1. Open [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new).
+2. **Token name:** `workshop`. **Expiration:** 7 days.
+3. **Repository access:** **Only select repositories**, then pick `gke-agents-workshop`.
+4. **Permissions** > **Repository permissions** > **Contents** > **Read and write**. Leave everything else.
+5. Click **Generate token**. **Copy it now** and paste it into a notes app. GitHub shows it only once. You need it in step 9.3.
 
 ### Check your quota (do this days before, not on the day)
 
@@ -146,6 +211,10 @@ You have: a project ID, Owner access, enough quota, a public fork with workflows
 Duration: 0:12:00
 
 Stage: **Code**
+
+**Where:** Browser, then the terminal (Cloud Shell)
+
+**You will:** open Cloud Shell, get the code, and check the AI model works
 
 [Cloud Shell](https://cloud.google.com/shell/docs) is a terminal in your browser. It already has `gcloud`, `kubectl`, `helm`, `git`, `terraform` and `docker`. It stays in your account, so nothing is installed on your laptop.
 
@@ -176,10 +245,17 @@ Python needs nothing extra: `scripts/env.sh` sets it up, see the **Python** note
 
 ### Open it and clone your fork
 
-1. In the Cloud Console click **Activate Cloud Shell** (the `>_` icon, top right). Click **Continue** if asked.
+1. Open the [Google Cloud Console](https://console.cloud.google.com/). Check your **project** in the list at the top left.
+2. Click **Activate Cloud Shell**: the `>_` icon, top right. Click **Continue** if asked.
+3. Wait about 30 seconds. A terminal opens at the bottom of the page. This is **terminal tab 1**.
+4. Tip: click **Open in new window** (the square-with-arrow icon on the terminal bar) for a bigger terminal.
+
+**How to paste in the terminal:** click inside it, then **Ctrl + V** (Windows, Linux) or **Cmd + V** (Mac). If a box asks about pasting several lines, click **Paste**. Then press **Enter**.
+
+**Authorize pop-up:** the first time a command talks to Google Cloud, a box **Authorize Cloud Shell** appears. Click **Authorize**. This is normal, it can come back later.
 
 
-**Run:** replace the two values in capitals, then run the block. Use your own GitHub user name.
+**Run in the terminal (tab 1).** First copy the box into a notes app and replace the two values in capitals: your **project ID** (step 2) and your **GitHub user name**. Then paste it into the terminal and press **Enter**.
 
 ```
 export PROJECT_ID=YOUR_PROJECT_ID
@@ -202,7 +278,7 @@ New tab or restart: `cd ~/gke-agents-workshop && source scripts/env.sh`. It also
 
 ### Install the vCluster command line tool
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 mkdir -p ~/.local/bin
@@ -216,24 +292,36 @@ vcluster --version
 
 **Verify:** the output says `vcluster version 0.38.0`.
 
-### Enable the APIs needed before Terraform
+### Turn on the Google Cloud APIs
 
-Terraform enables the other APIs. It needs these two first, so it can talk to Google Cloud at all.
+An **API** is a Google Cloud service your project may use. They are all off in a new project. Turn on all 16 at once. Pick **one** way.
 
-**Run:**
+**Way A: in the browser (easiest)**
+
+1. Open this link: [Turn on the workshop APIs](https://console.cloud.google.com/flows/enableapi?apiid=serviceusage.googleapis.com,cloudresourcemanager.googleapis.com,compute.googleapis.com,container.googleapis.com,artifactregistry.googleapis.com,containerscanning.googleapis.com,aiplatform.googleapis.com,iam.googleapis.com,iamcredentials.googleapis.com,sts.googleapis.com,cloudbuild.googleapis.com,logging.googleapis.com,monitoring.googleapis.com,cloudtrace.googleapis.com,cloudaicompanion.googleapis.com,cloudasset.googleapis.com).
+2. At the top, pick **your project**. Click **Next**.
+3. Check the list, then click **Enable**. Wait until it says done (1 to 3 minutes).
+
+**Way B: in the terminal (tab 1)**
 
 ```
-gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com
+./scripts/enable-apis.sh
 ```
+
+It first checks your project, billing and permission, then turns on the APIs, then checks each one.
+
+**Verify:** run `./scripts/enable-apis.sh` (also after Way A). It ends with `OK all 16 APIs are on`.
+
+Negative
+: **Billing off** is the most common problem. The script tells you, with the link to fix it: **Billing > Link a billing account** for your project.
 
 ### Check that your project can call the model
 
 Check that your project can call the model, `gemini-3.8-flash`:
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
-gcloud services enable aiplatform.googleapis.com
 ./scripts/05-check-model.sh
 ```
 
@@ -243,11 +331,11 @@ gcloud services enable aiplatform.googleapis.com
 
 Cloud Assist finds and fixes the incident in steps 15 to 17. Turn it on now.
 
-**Run:**
+**Run in the terminal (tab 1):**
+
+Give your account the Cloud Assist roles:
 
 ```
-gcloud services enable cloudaicompanion.googleapis.com logging.googleapis.com \
-    monitoring.googleapis.com cloudresourcemanager.googleapis.com cloudasset.googleapis.com
 ME="user:$(gcloud config get-value account)"
 for ROLE in roles/cloudaicompanion.user roles/geminicloudassist.user \
             roles/geminicloudassist.investigationCreator roles/cloudasset.viewer; do
@@ -267,7 +355,10 @@ Negative
 | `No module named venv` or `ensurepip is not available` | Linux laptop without the venv package | `sudo apt install python3-venv` (Debian or Ubuntu), then `source scripts/env.sh` again |
 | `externally-managed-environment` from `pip` | `pip` ran outside the lab's virtual environment | `source scripts/env.sh` in this tab, then repeat the command |
 | `model not found` or `not allowed` | The model is not available to your project | Run `./scripts/05-check-model.sh <another-model-name>` with a Gemini model your project can use. Then use that name wherever the text says `gemini-3.8-flash` (in `gitops/base/deployment.yaml` and `gateway/20-vertex-backend.yaml`) |
-| `Permission denied` on `gcloud services enable` | You are not Owner | Ask for Owner, or use a sandbox project |
+| `Billing is OFF` or `billing account ... required` | No billing linked to the project | **Billing > Link a billing account** for your project (credits count), then `./scripts/enable-apis.sh` again |
+| `Permission denied` when turning on APIs | You are not Owner of the project | Ask the project's creator for Owner, or create your own project |
+| `Project ... not found` | Wrong project ID, or the wrong Google account | Check the ID at the top of the console, and `gcloud config get-value account` |
+| `Not on yet: ...` | A new project needs a moment | Wait one minute, run `./scripts/enable-apis.sh` again |
 | `403 ... aiplatform` | The API is still starting | Wait one minute and run the check again |
 
 ## 4. Build the platform with Terraform
@@ -275,28 +366,22 @@ Duration: 0:20:00
 
 Stage: **Build**
 
+**Where:** Terminal (tab 1)
+
+**You will:** create the cluster and the network with one tool (about 15 minutes of waiting)
+
 Terraform creates the network, cluster, registry and identities from files. (`tofu` works too.)
 
-### What it creates, and why
+### What it creates
 
-| Resource | What it is | Least-privilege or cost note |
-|---|---|---|
-| APIs | The Google APIs the workshop uses | Only the ones needed |
-| VPC `agents-vpc` | A custom network. It starts with no allow rules | Nothing is open by default |
-| Subnet `agents-nodes` | Addresses for nodes, pods and services | Private Google access is on, so nodes reach Google APIs without a public IP |
-| Cloud Router and NAT | Outbound-only internet for private nodes | Pods can pull charts and images, but nothing from the internet can reach them |
-| Firewall: control plane to nodes | Lets the GKE control plane reach admission webhooks on the nodes | Source is only the control plane range. Target is only nodes that run as the `gke-nodes` identity. Ports are only the ones webhooks use |
-| Firewall: deny all ingress | An explicit, logged deny at the lowest priority | Blocked connections show up in Cloud Logging |
-| Artifact Registry `agents` | Private image registry | Only the CI identity can write, only Kargo can read |
-| Service account `gke-nodes` | The identity of the nodes | Can only write logs and metrics and read images. It is not the default Compute identity, which has the Editor role |
-| GKE Autopilot cluster `agents-platform` | The host cluster. Private nodes, Workload Identity on | One cluster. Autopilot bills for pod resources only |
-| Workload Identity Federation for GitHub | Lets GitHub Actions push images without a key | Trusts only the `main` branch of your fork |
-| Service account `ci-builder` | The identity GitHub Actions uses | Writer on one registry, nothing else |
-| Service account `kargo-project-triage-agent` | The identity Kargo uses to read the registry | Reader on one registry, nothing else |
+- A private **network** with a closed firewall
+- The **GKE Autopilot cluster** `agents-platform`
+- A private **image registry** `agents`
+- Small **identities** (service accounts) for the nodes, the pipeline and Kargo, each with only what it needs
 
-### Read the code
+### Optional: read the code
 
-**Run:** skim the network and firewall part. This is what a reviewer would read before approving.
+Curious? This shows the network and firewall part:
 
 ```
 sed -n 1,140p infra/main.tf
@@ -304,7 +389,7 @@ sed -n 1,140p infra/main.tf
 
 ### Apply it
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 cd ~/gke-agents-workshop/infra
@@ -314,17 +399,19 @@ terraform plan
 
 **Verify:** the plan ends with a line like `Plan: 3x to add, 0 to change, 0 to destroy.` and no errors.
 
-**Run:** (this takes about 10 to 12 minutes, mostly for the cluster)
+**Run in the terminal (tab 1):** (this takes about 10 to 12 minutes, mostly for the cluster)
 
 ```
 terraform apply -auto-approve
 ```
 
-**Verify:** the end of the output lists four values: `registry`, `github_wif_provider`, `github_ci_service_account` and `get_credentials`.
+What you see while you wait: many lines like `google_container_cluster.platform: Still creating... [5m0s elapsed]`. That is normal. **Do not close the tab** and do not press Ctrl+C. If Cloud Shell disconnects, reconnect and run the same command again: it carries on.
+
+**Verify:** green text `Apply complete!`, then four values: `registry`, `github_wif_provider`, `github_ci_service_account` and `get_credentials`.
 
 ### Connect to the cluster
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 cd ~/gke-agents-workshop
@@ -351,6 +438,10 @@ Duration: 0:15:00
 
 Stage: **Build**
 
+**Where:** Terminal (tab 1)
+
+**You will:** create three small environments inside the cluster: dev, test and prod
+
 ![How the vClusters sit inside the host cluster](diagrams/architecture.svg)
 
 A vCluster runs as a few pods on the host. Its pods appear on the host with long names, like `triage-agent-abc-x-agents-x-dev`.
@@ -364,7 +455,7 @@ Three results matter to you:
 
 First the Prometheus query frontend, which the vClusters use:
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 sed "s/PROJECT_ID/${PROJECT_ID}/g" k8s/45-gmp-frontend.yaml | kubectl apply -f -
@@ -375,7 +466,7 @@ kubectl -n monitoring rollout status deployment/frontend --timeout=300s
 
 ### Create the three vClusters
 
-**Run:** (about 5 minutes. Autopilot adds nodes as the pods need them)
+**Run in the terminal (tab 1):** (about 5 minutes. Autopilot adds nodes as the pods need them)
 
 ```
 ./scripts/35-vclusters.sh
@@ -394,7 +485,7 @@ Expect `dev-0`, `test-0` and `prod-0` running, and the four default namespaces i
 
 The script also applied `vcluster/isolation.yaml` to each host namespace. Read it.
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 cat vcluster/isolation.yaml
@@ -440,6 +531,10 @@ Duration: 0:20:00
 
 Stage: **Build**
 
+**Where:** Browser (GitHub), then the terminal
+
+**You will:** build the app image with a secure pipeline and see it in Google Cloud
+
 ![The path from a commit to a running pod](diagrams/gitops.svg)
 
 Every push to `main` that changes the agent runs `.github/workflows/ci.yaml`. It has six jobs, and each one is a gate: if a gate fails, nothing reaches the registry.
@@ -460,7 +555,7 @@ No keys: GitHub proves who it is with a short-lived token, accepted only for you
 
 The workflow reads four repository variables. They are not secrets, they are names and IDs.
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 cd ~/gke-agents-workshop/infra
@@ -471,7 +566,15 @@ echo "CI_SERVICE_ACCOUNT=$(terraform output -raw github_ci_service_account)"
 cd ~/gke-agents-workshop
 ```
 
-In your fork: **Settings > Secrets and variables > Actions > Variables tab > New repository variable**. Add the four printed above: `REGION`, `PROJECT_ID`, `WIF_PROVIDER`, `CI_SERVICE_ACCOUNT`.
+Now copy each value into GitHub. Do this **four times**, once per line printed above:
+
+1. Open your fork on GitHub. Click **Settings** (the gear, in the top menu of the repository, not your profile).
+2. Left menu: **Secrets and variables** > **Actions**.
+3. Click the **Variables** tab (next to Secrets). Click **New repository variable**.
+4. **Name:** the part before `=`, for example `REGION`. **Value:** the part after `=`, for example `us-central1`. No spaces, no quotes.
+5. Click **Add variable**.
+
+**Verify:** the Variables tab lists four: `CI_SERVICE_ACCOUNT`, `PROJECT_ID`, `REGION`, `WIF_PROVIDER`.
 
 Negative
 : Use the **Variables** tab, not the Secrets tab. The workflow reads `vars.*`. A value in the wrong tab gives an empty string and a confusing error.
@@ -529,6 +632,10 @@ Duration: 0:12:00
 
 Stage: **Secure**
 
+**Where:** Terminal (tab 1)
+
+**You will:** give each environment its own small permission to call the AI model
+
 ![Identity: no keys anywhere](diagrams/identity.svg)
 
 The agent proves who it is with **Workload Identity**: a short-lived token, no key. Each environment gets its own identity.
@@ -550,7 +657,7 @@ Nobody gets Owner, Editor or a key. In step 16 you remove dev's access, and prod
 
 ### How the bindings work
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 ./scripts/40-identity.sh
@@ -579,6 +686,10 @@ You should see rows for `vcluster-dev`, `vcluster-test`, `vcluster-prod`, `monit
 Duration: 0:25:00
 
 Stage: **Deploy**
+
+**Where:** Terminal (tab 1), then the browser
+
+**You will:** install the tools, then open their web pages
 
 These tools run once on the host cluster and serve all three environments. This is the cost saving: one Argo CD, one Kargo, one Prometheus, one Grafana.
 
@@ -721,7 +832,7 @@ On Autopilot, a pod with no size gets 0.5 CPU and 2 GiB. You sized the tools aft
 
 Every tool has a web page. Open a private tunnel to all of them:
 
-Open a **second terminal tab** (in Cloud Shell: the **+** next to the tab name), and run:
+Open **terminal tab 2**: in Cloud Shell, click the **+** next to the tab name. In tab 2, run:
 
 ```
 cd ~/gke-agents-workshop && source scripts/env.sh
@@ -739,7 +850,7 @@ It prints a table like this, with your own passwords:
 
 **Open:** on a laptop, click the address. In Cloud Shell: **Web Preview** (eye icon, top right) > **Change port** > type the port > **Change and Preview**.
 
-Leave this terminal tab open, it keeps the tunnels alive. If a page stops loading later, run `./scripts/open-uis.sh` again.
+**Leave tab 2 running**, and go back to **tab 1** for the next commands. It keeps the pages open. If a page stops loading later, run `./scripts/open-uis.sh` again.
 
 **First look, 2 minutes each:**
 
@@ -767,6 +878,10 @@ Negative
 Duration: 0:25:00
 
 Stage: **Deploy**
+
+**Where:** Terminal (tab 1) and the tool pages in the browser
+
+**You will:** deploy the app to dev, test and prod, and watch it happen
 
 This is where everything meets. Read the picture in your head before you run the commands:
 
@@ -827,10 +942,15 @@ kubectl apply -f kargo/project.yaml
 kubectl wait --for=jsonpath='{.status.phase}'=Active namespace/triage-agent --timeout=60s 2>/dev/null || sleep 10
 ```
 
-Now the Secret. Paste your token where it says so:
+Now the token, in **two** parts. Run the first box **alone**:
 
 ```
-printf "Paste your GitHub token and press Enter: "; read -rs GH_TOKEN; echo   # works in bash and zsh
+printf "Paste your GitHub token and press Enter: "; read -rs GH_TOKEN; echo
+```
+
+It asks for the token. Paste it (from your notes, step 2) and press **Enter**. **Nothing shows while you paste**: that is on purpose, the token stays hidden. Then run the second box:
+
+```
 kubectl -n triage-agent create secret generic git-credentials \
     --from-literal=repoURL=${GIT_REPO_URL} \
     --from-literal=username=${GIT_USER} \
@@ -838,6 +958,8 @@ kubectl -n triage-agent create secret generic git-credentials \
 kubectl -n triage-agent label secret git-credentials kargo.akuity.io/cred-type=git
 unset GH_TOKEN
 ```
+
+**Verify:** `secret/git-credentials created` and `secret/git-credentials labeled`.
 
 ### 9.4 Apply the Argo CD project and the Kargo pipeline
 
@@ -925,9 +1047,13 @@ Duration: 0:08:00
 
 Stage: **Operate**
 
+**Where:** Terminal (tab 1)
+
+**You will:** let the app add copies of itself when busy
+
 The Horizontal Pod Autoscaler (HPA) adds replicas when CPU goes up. It is built into Kubernetes and needs no extra install. The vCluster provides a metrics server for it.
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 vc dev kubectl apply -f k8s/20-hpa.yaml
@@ -951,6 +1077,10 @@ The agent mostly waits for the model, so CPU stays low. That is fine for this la
 Duration: 0:15:00
 
 Stage: **Operate**
+
+**Where:** Browser (Google Cloud and Prometheus), terminal for one command
+
+**You will:** read the app's logs and numbers
 
 ![What to look at: logs, metrics, traces](diagrams/observe.svg)
 
@@ -1041,6 +1171,10 @@ Duration: 0:10:00
 
 Stage: **Operate**
 
+**Where:** Browser (Google Cloud Trace)
+
+**You will:** see where the time of one request goes
+
 **Why:** a metric tells you the request was slow. A **trace** tells you where: waiting for the model, running the tool, or something else.
 
 **What:** the agent sends traces with OpenTelemetry to Cloud Trace.
@@ -1074,6 +1208,10 @@ Duration: 0:20:00
 
 Stage: **Operate**
 
+**Where:** Browser (Grafana and Google Cloud), terminal for alerts
+
+**You will:** build a dashboard and two alerts
+
 ### Grafana
 
 Open **Grafana** (port 3000 from step 8.7). If the page does not load, run `./scripts/open-uis.sh` again.
@@ -1098,7 +1236,12 @@ Log in as `admin` with the password that `./scripts/open-uis.sh` printed.
 | Tokens per second | `sum(rate(agent_tokens_total{namespace="vcluster-dev"}[2m])) by (kind)` | What it costs |
 | In flight | `sum(agent_inflight_requests{namespace="vcluster-dev"})` | Load: how many questions are being answered right now |
 
-3. Send some traffic and watch the panels move. In a terminal tab run `./scripts/traffic.sh 120`: it asks the agent a question every two seconds for two minutes.
+3. Send some traffic and watch the panels move. Open **terminal tab 3** (the **+**) and run:
+   ```
+   cd ~/gke-agents-workshop && source scripts/env.sh
+   ./scripts/traffic.sh 120
+   ```
+   It asks the agent a question every two seconds, for two minutes.
 
 Change `vcluster-dev` to `vcluster-prod` to see prod. One Grafana serves every environment.
 
@@ -1109,7 +1252,7 @@ An alert should say what is **wrong for users**, not just that something changed
 - **Error ratio above 5%** (from metrics)
 - **PermissionDenied in logs** (fires in step 16)
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 gcloud alpha monitoring policies create --policy-from-file=monitoring/alert-policy.json
@@ -1138,6 +1281,10 @@ If `gcloud alpha` asks to install components, answer `Y`.
 Duration: 0:25:00
 
 Stage: **Secure**
+
+**Where:** Terminal (tab 1), then the browser
+
+**You will:** put a gateway between the app and the AI model, and test it
 
 ![agentgateway: the gateway holds the model identity and the rules](diagrams/gateway.svg)
 
@@ -1238,6 +1385,10 @@ Duration: 0:10:00
 
 Stage: **Operate**
 
+**Where:** Browser (Google Cloud Console)
+
+**You will:** get Gemini Cloud Assist ready
+
 **Why:** in steps 16 and 17, Cloud Assist finds the cause and writes the fix. Get it ready now.
 
 **What:** Gemini Cloud Assist is a Google Cloud service in the console. It has two parts you use:
@@ -1277,6 +1428,10 @@ Duration: 0:20:00
 
 Stage: **Operate**
 
+**Where:** Terminal (tabs 1 and 3) and the browser
+
+**You will:** break the app on purpose, then let Cloud Assist find out why
+
 ![The SRE loop: Detect, Diagnose, Remediate, Prevent](diagrams/sre-loop.svg)
 
 You break it, Cloud Assist finds and fixes it, you approve.
@@ -1292,7 +1447,7 @@ vc dev kubectl -n agents set env deployment/triage-agent GATEWAY_URL-
 vc dev kubectl -n agents rollout status deployment/triage-agent --timeout=180s
 ```
 
-Start traffic in a **new terminal tab** and leave it running:
+Start traffic in **terminal tab 3** (open it with **+** if needed) and leave it running:
 
 ```
 cd ~/gke-agents-workshop && source scripts/env.sh
@@ -1369,6 +1524,10 @@ Duration: 0:12:00
 
 Stage: **Operate**
 
+**Where:** Browser (Cloud Assist), terminal for the fix
+
+**You will:** fix it and make sure it does not happen again
+
 ### Remediate
 
 Cloud Assist writes the fix. You read it, then approve it.
@@ -1424,6 +1583,10 @@ Write a short note: what happened, how you saw it, what Cloud Assist said and wh
 Duration: 0:20:00
 
 Stage: **Secure**
+
+**Where:** Terminal (tab 1)
+
+**You will:** check the security of what you built
 
 For each point: what is the worst case, and what limits it?
 
@@ -1504,9 +1667,13 @@ Duration: 0:10:00
 
 Stage: **Operate**
 
+**Where:** Terminal (tab 1)
+
+**You will:** delete everything, so it stops costing money
+
 Do this at the end of the workshop, and again at the end of the day if you stop. It stops the billing.
 
-**Run:**
+**Run in the terminal (tab 1):**
 
 ```
 ./scripts/99-cleanup.sh

@@ -42,9 +42,7 @@ s3() {
   gcloud auth application-default print-access-token >/dev/null 2>&1 || die "run: gcloud auth application-default login"
   gh auth status >/dev/null 2>&1 || die "run: gh auth login"
   ok "tools and logins"
-  gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com aiplatform.googleapis.com \
-    cloudaicompanion.googleapis.com logging.googleapis.com monitoring.googleapis.com cloudasset.googleapis.com >/dev/null || die "enabling APIs failed"
-  ok "APIs enabled"
+  bash ./scripts/enable-apis.sh || die "enabling APIs failed (see the STOP message above)"
   ./scripts/05-check-model.sh 2>&1 | tail -1 | grep -q 'ready' || die "the model check failed: ./scripts/05-check-model.sh"
   ok "gemini-3.8-flash answers"
   ME="user:$(gcloud config get-value account 2>/dev/null)"

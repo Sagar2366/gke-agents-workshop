@@ -84,12 +84,92 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
   <div id="steps"><google-codelab-step label="Introduction" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Introduction</h2><p>Running an AI agent in a notebook is easy. Running it in production is harder.</p>
 <p>You are the SRE who puts a small AI agent (Python, calls Gemini, one order-lookup tool) into production. Every command is copy and paste. Every step ends with a <strong>Verify</strong>.</p>
 <h3>How to use this codelab</h3>
-<ul>
-<li>Run the steps in order.</li>
-<li>If a <strong>Verify</strong> fails, use the <strong>If something goes wrong</strong> table in that step.</li>
-<li>New terminal tab, or Cloud Shell restarted? Run <code>cd ~/gke-agents-workshop &amp;&amp; source scripts/env.sh</code>.</li>
-<li>Short on time? Each step from 10 on has a <strong>Backup (command line)</strong> script.</li>
-</ul>
+<p>You work in two places. Each step starts with <strong>Where</strong>, so you always know which one.</p>
+<table>
+<thead>
+<tr>
+<th>Place</th>
+<th>What it is</th>
+<th>You use it to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Terminal</strong></td>
+<td>Cloud Shell: a black command window at the bottom of the Google Cloud page</td>
+<td>paste and run commands</td>
+</tr>
+<tr>
+<td><strong>Browser tabs</strong></td>
+<td>normal web pages: Google Cloud Console, GitHub, and the tool pages</td>
+<td>click and look</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Keep three terminal tabs</strong> (from step 8 on). In Cloud Shell, the <strong>+</strong> next to the tab name opens a new one.</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Tab 1</strong></td>
+<td>all the commands in this codelab</td>
+</tr>
+<tr>
+<td><strong>Tab 2</strong></td>
+<td><code>./scripts/open-uis.sh</code> (keeps the tool pages open, leave it running)</td>
+</tr>
+<tr>
+<td><strong>Tab 3</strong></td>
+<td><code>./scripts/traffic.sh</code> (sends test questions, step 13 and step 16)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Every step, the same rhythm:</strong></p>
+<ol>
+<li>Read <strong>Where</strong> and <strong>You will</strong> at the top.</li>
+<li>Copy a grey box with the <strong>copy icon</strong> (top right of the box), paste it in the terminal, press <strong>Enter</strong>.</li>
+<li>Wait until the command finishes (you see the <code>$</code> prompt again).</li>
+<li>Compare with <strong>Verify</strong>. Same? Click <strong>Next</strong> (bottom right). Different? Use <strong>If something goes wrong</strong> at the end of the step.</li>
+</ol>
+<p><strong>New terminal tab, or Cloud Shell restarted?</strong> Always run this first:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span></code></pre></div>
+<p><strong>Stuck?</strong> Use the step's <strong>If something goes wrong</strong> table. From step 10 on, each step also has a <strong>Backup</strong> script that does it for you. Still stuck: raise your hand.</p>
+<p><strong>Words you will see</strong></p>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project</td>
+<td>your space in Google Cloud. Everything you create lives in it</td>
+</tr>
+<tr>
+<td>Cluster</td>
+<td>a group of machines that runs your apps (here: GKE)</td>
+</tr>
+<tr>
+<td>Pod</td>
+<td>one running copy of an app</td>
+</tr>
+<tr>
+<td>Repository (repo)</td>
+<td>a folder of code on GitHub. A <strong>fork</strong> is your own copy</td>
+</tr>
+<tr>
+<td>Port</td>
+<td>a number that picks one web page on your computer, like <code>8080</code></td>
+</tr>
+</tbody>
+</table>
 <h3>How long does this take</h3>
 <p>About <strong>5 hours</strong>. You can stop after any step. Do the clean-up (step 19) when you finish, or the cluster keeps using credits.</p>
 <h3>What you build</h3>
@@ -249,26 +329,52 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Project setup" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Project setup</h2><p>Stage: <strong>Plan</strong></p>
+<p><strong>Where:</strong> Browser (Google Cloud Console and GitHub)</p>
+<p><strong>You will:</strong> have a project, enough quota, your own copy of the code, and a GitHub token</p>
 <p>Do these things once, in the browser, before you open a terminal.</p>
 <h3>Google account and project</h3>
+<p><strong>A. Sign in</strong></p>
 <ol>
-<li>Sign in to the <a href="https://console.cloud.google.com/">Google Cloud Console</a>. A personal Google account works best.</li>
-<li>Use a project with billing on: <a href="https://console.cloud.google.com/projectcreate">create a project</a>, <a href="https://console.cloud.google.com/billing">enable billing</a>.</li>
-<li>Write down the <strong>project ID</strong>.</li>
+<li>Open <a href="https://console.cloud.google.com/">console.cloud.google.com</a> and sign in with your Google account (a personal Gmail works best).</li>
+<li>First time? Tick the terms box and click <strong>Agree and continue</strong>.</li>
+</ol>
+<p><strong>B. Create a project</strong></p>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/projectcreate">console.cloud.google.com/projectcreate</a>.</li>
+<li><strong>Project name:</strong> <code>gke-agents-workshop</code>. Under the name you see the <strong>Project ID</strong> (for example <code>gke-agents-workshop-482913</code>). <strong>Copy it into your notes</strong>: you need it in step 3.</li>
+<li><strong>Location:</strong> leave as it is. Click <strong>Create</strong>.</li>
+<li>Wait about 20 seconds. A bell notification says it is ready. Click <strong>Select project</strong>.</li>
+<li>Check: the box at the top left of the console now shows your project name.</li>
+</ol>
+<p><strong>C. Turn on billing</strong> (needed even with free credits)</p>
+<ol>
+<li>Open <a href="https://console.cloud.google.com/billing/linkedaccount">console.cloud.google.com/billing/linkedaccount</a>. Check your project is selected at the top.</li>
+<li>If it says <strong>This project has no billing account</strong>: click <strong>Link a billing account</strong>, pick your billing account (a credit coupon from the organizers shows up here as its own account), click <strong>Set account</strong>.</li>
+<li>Check: the page shows a billing account name. Done.</li>
 </ol>
 <p>Use <strong>one Google account</strong> everywhere: console, Cloud Shell and <code>gcloud</code>. Check the picture at the top right of the console.</p>
 <p>You need the <strong>Owner</strong> role on the project. In a shared company project, ask for a sandbox project instead. Terraform creates identities and IAM bindings, and those need Owner.</p>
 <h3>GitHub fork</h3>
-<p>The pipeline and Kargo both write to Git, so you need your own copy of the repository.</p>
+<p>You need your own copy (a <strong>fork</strong>) of the code on GitHub. No GitHub account? Create one free at <a href="https://github.com/signup">github.com/signup</a>.</p>
+<p><strong>A. Fork the repository</strong></p>
 <ol>
-<li>Open the workshop repository on GitHub and click <strong>Fork</strong>. Keep the name <code>gke-agents-workshop</code>. Leave the fork <strong>public</strong>. Argo CD then needs no credential to read it.</li>
-<li>In your fork open <strong>Actions</strong> and click <strong>I understand my workflows, enable them</strong>. GitHub disables workflows in new forks until you do this.</li>
-<li>Create a token for Kargo, which pushes the <code>stage/*</code> branches to your fork. Open <strong>GitHub &gt; Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token</strong>.
-   - Name: <code>workshop</code>
-   - Expiration: 7 days
-   - Repository access: <strong>Only select repositories</strong>, then pick your fork
-   - Permissions, Repository permissions: <strong>Contents: Read and write</strong>. Leave everything else at No access.</li>
-<li>Copy the token and keep it open in a text editor. You paste it once, in step 9.3. GitHub shows it only once.</li>
+<li>Open <a href="https://github.com/Sagar2366/gke-agents-workshop">github.com/Sagar2366/gke-agents-workshop</a>.</li>
+<li>Click <strong>Fork</strong> (top right).</li>
+<li>Keep the name <code>gke-agents-workshop</code> and leave <strong>Copy the main branch only</strong> ticked. Click <strong>Create fork</strong>.</li>
+<li>You are now on <strong>your</strong> copy: the address is <code>github.com/YOUR-USER/gke-agents-workshop</code>.</li>
+</ol>
+<p><strong>B. Turn on the pipeline</strong></p>
+<ol>
+<li>In your fork, click the <strong>Actions</strong> tab.</li>
+<li>Click the green <strong>I understand my workflows, go ahead and enable them</strong>.</li>
+</ol>
+<p><strong>C. Make a token for Kargo</strong> (Kargo uses it in step 9 to write to your fork)</p>
+<ol>
+<li>Open <a href="https://github.com/settings/personal-access-tokens/new">github.com/settings/personal-access-tokens/new</a>.</li>
+<li><strong>Token name:</strong> <code>workshop</code>. <strong>Expiration:</strong> 7 days.</li>
+<li><strong>Repository access:</strong> <strong>Only select repositories</strong>, then pick <code>gke-agents-workshop</code>.</li>
+<li><strong>Permissions</strong> &gt; <strong>Repository permissions</strong> &gt; <strong>Contents</strong> &gt; <strong>Read and write</strong>. Leave everything else.</li>
+<li>Click <strong>Generate token</strong>. <strong>Copy it now</strong> and paste it into a notes app. GitHub shows it only once. You need it in step 9.3.</li>
 </ol>
 <h3>Check your quota (do this days before, not on the day)</h3>
 <p>A <strong>quota</strong> limits how many CPUs a project may use. Too little, and pods wait forever in <code>Pending</code>.</p>
@@ -282,6 +388,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 
 <h3>Checkpoint</h3>
 <p>You have: a project ID, Owner access, enough quota, a public fork with workflows enabled, and a token that is open in a text editor.</p></div></div></google-codelab-step><google-codelab-step label="Cloud Shell, the code and the model" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Cloud Shell, the code and the model</h2><p>Stage: <strong>Code</strong></p>
+<p><strong>Where:</strong> Browser, then the terminal (Cloud Shell)</p>
+<p><strong>You will:</strong> open Cloud Shell, get the code, and check the AI model works</p>
 <p><a href="https://cloud.google.com/shell/docs">Cloud Shell</a> is a terminal in your browser. It already has <code>gcloud</code>, <code>kubectl</code>, <code>helm</code>, <code>git</code>, <code>terraform</code> and <code>docker</code>. It stays in your account, so nothing is installed on your laptop.</p>
 <h3>Optional: use your own laptop instead of Cloud Shell</h3>
 <p>Skip this if you use Cloud Shell: it already has everything. On a Mac or a Linux laptop, do this once:</p>
@@ -297,9 +405,14 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>Python needs nothing extra: <code>scripts/env.sh</code> sets it up, see the <strong>Python</strong> note below.</p>
 <h3>Open it and clone your fork</h3>
 <ol>
-<li>In the Cloud Console click <strong>Activate Cloud Shell</strong> (the <code>&gt;_</code> icon, top right). Click <strong>Continue</strong> if asked.</li>
+<li>Open the <a href="https://console.cloud.google.com/">Google Cloud Console</a>. Check your <strong>project</strong> in the list at the top left.</li>
+<li>Click <strong>Activate Cloud Shell</strong>: the <code>&gt;_</code> icon, top right. Click <strong>Continue</strong> if asked.</li>
+<li>Wait about 30 seconds. A terminal opens at the bottom of the page. This is <strong>terminal tab 1</strong>.</li>
+<li>Tip: click <strong>Open in new window</strong> (the square-with-arrow icon on the terminal bar) for a bigger terminal.</li>
 </ol>
-<p><strong>Run:</strong> replace the two values in capitals, then run the block. Use your own GitHub user name.</p>
+<p><strong>How to paste in the terminal:</strong> click inside it, then <strong>Ctrl + V</strong> (Windows, Linux) or <strong>Cmd + V</strong> (Mac). If a box asks about pasting several lines, click <strong>Paste</strong>. Then press <strong>Enter</strong>.</p>
+<p><strong>Authorize pop-up:</strong> the first time a command talks to Google Cloud, a box <strong>Authorize Cloud Shell</strong> appears. Click <strong>Authorize</strong>. This is normal, it can come back later.</p>
+<p><strong>Run in the terminal (tab 1).</strong> First copy the box into a notes app and replace the two values in capitals: your <strong>project ID</strong> (step 2) and your <strong>GitHub user name</strong>. Then paste it into the terminal and press <strong>Enter</strong>.</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">export</span> <span class="pln">PROJECT_ID</span><span class="pln">=</span><span class="pln">YOUR_PROJECT_ID</span>
 <span class="kwd">export</span> <span class="pln">GIT_USER</span><span class="pln">=</span><span class="pln">YOUR_GITHUB_USER</span>
 <span class="pln">gcloud</span> <span class="pln">config</span> <span class="kwd">set</span> <span class="pln">project</span> <span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span>
@@ -311,7 +424,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>Python:</strong> the first run prints <code>Creating Python virtualenv</code>. Nothing to do: <code>env.sh</code> sets it up and switches it on in every tab.</p>
 <p>New tab or restart: <code>cd ~/gke-agents-workshop &amp;&amp; source scripts/env.sh</code>. It also gives you <code>vc</code>, to run a command inside a vCluster: <code>vc dev kubectl get pods -A</code>.</p>
 <h3>Install the vCluster command line tool</h3>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">mkdir</span> <span class="pln">-p</span> <span class="pln">~/.local/bin</span>
 <span class="pln">OS</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">uname</span> <span class="pln">-s</span> <span class="pln">|</span> <span class="pln">tr</span> <span class="str">&#x27;[:upper:]&#x27;</span> <span class="str">&#x27;[:lower:]&#x27;</span><span class="kwd">)</span><span class="pln">;</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="kwd">$(</span><span class="pln">uname</span> <span class="pln">-m</span><span class="kwd">)</span>
 <span class="kwd">case</span> <span class="str">&quot;</span><span class="pln">$ARCH</span><span class="str">&quot;</span> <span class="kwd">in</span> <span class="pln">x86_64</span><span class="pln">)</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="pln">amd64</span> <span class="pln">;</span><span class="pln">;</span> <span class="pln">aarch64</span><span class="pln">|</span><span class="pln">arm64</span><span class="pln">)</span> <span class="pln">ARCH</span><span class="pln">=</span><span class="pln">arm64</span> <span class="pln">;</span><span class="pln">;</span> <span class="kwd">esac</span>
@@ -320,22 +433,30 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <span class="pln">[</span> <span class="str">&quot;</span><span class="pln">$OS</span><span class="str">&quot;</span> <span class="pln">=</span> <span class="pln">darwin</span> <span class="pln">]</span> <span class="pln">&amp;&amp;</span> <span class="pln">xattr</span> <span class="pln">-d</span> <span class="pln">com.apple.quarantine</span> <span class="pln">~/.local/bin/vcluster</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span>
 <span class="pln">vcluster</span> <span class="pln">--version</span></code></pre></div>
 <p><strong>Verify:</strong> the output says <code>vcluster version 0.38.0</code>.</p>
-<h3>Enable the APIs needed before Terraform</h3>
-<p>Terraform enables the other APIs. It needs these two first, so it can talk to Google Cloud at all.</p>
-<p><strong>Run:</strong></p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">services</span> <span class="kwd">enable</span> <span class="pln">cloudresourcemanager.googleapis.com</span> <span class="pln">serviceusage.googleapis.com</span></code></pre></div>
+<h3>Turn on the Google Cloud APIs</h3>
+<p>An <strong>API</strong> is a Google Cloud service your project may use. They are all off in a new project. Turn on all 16 at once. Pick <strong>one</strong> way.</p>
+<p><strong>Way A: in the browser (easiest)</strong></p>
+<ol>
+<li>Open this link: <a href="https://console.cloud.google.com/flows/enableapi?apiid=serviceusage.googleapis.com,cloudresourcemanager.googleapis.com,compute.googleapis.com,container.googleapis.com,artifactregistry.googleapis.com,containerscanning.googleapis.com,aiplatform.googleapis.com,iam.googleapis.com,iamcredentials.googleapis.com,sts.googleapis.com,cloudbuild.googleapis.com,logging.googleapis.com,monitoring.googleapis.com,cloudtrace.googleapis.com,cloudaicompanion.googleapis.com,cloudasset.googleapis.com">Turn on the workshop APIs</a>.</li>
+<li>At the top, pick <strong>your project</strong>. Click <strong>Next</strong>.</li>
+<li>Check the list, then click <strong>Enable</strong>. Wait until it says done (1 to 3 minutes).</li>
+</ol>
+<p><strong>Way B: in the terminal (tab 1)</strong></p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/enable-apis.sh</span></code></pre></div>
+<p>It first checks your project, billing and permission, then turns on the APIs, then checks each one.</p>
+<p><strong>Verify:</strong> run <code>./scripts/enable-apis.sh</code> (also after Way A). It ends with <code>OK all 16 APIs are on</code>.</p>
+<aside class="warning"><p><strong>Billing off</strong> is the most common problem. The script tells you, with the link to fix it: <strong>Billing &gt; Link a billing account</strong> for your project.</p></aside>
+
 <h3>Check that your project can call the model</h3>
 <p>Check that your project can call the model, <code>gemini-3.8-flash</code>:</p>
-<p><strong>Run:</strong></p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">services</span> <span class="kwd">enable</span> <span class="pln">aiplatform.googleapis.com</span>
-<span class="pln">./scripts/05-check-model.sh</span></code></pre></div>
+<p><strong>Run in the terminal (tab 1):</strong></p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/05-check-model.sh</span></code></pre></div>
 <p><strong>Verify:</strong> the output ends with <code>gemini-3.8-flash -&gt; ready</code>.</p>
 <h3>Turn on Gemini Cloud Assist</h3>
 <p>Cloud Assist finds and fixes the incident in steps 15 to 17. Turn it on now.</p>
-<p><strong>Run:</strong></p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">services</span> <span class="kwd">enable</span> <span class="pln">cloudaicompanion.googleapis.com</span> <span class="pln">logging.googleapis.com</span> <span class="str">\
-</span>    <span class="pln">monitoring.googleapis.com</span> <span class="pln">cloudresourcemanager.googleapis.com</span> <span class="pln">cloudasset.googleapis.com</span>
-<span class="pln">ME</span><span class="pln">=</span><span class="str">&quot;</span><span class="str">user:</span><span class="kwd">$(</span><span class="pln">gcloud</span> <span class="pln">config</span> <span class="pln">get-value</span> <span class="pln">account</span><span class="kwd">)</span><span class="str">&quot;</span>
+<p><strong>Run in the terminal (tab 1):</strong></p>
+<p>Give your account the Cloud Assist roles:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">ME</span><span class="pln">=</span><span class="str">&quot;</span><span class="str">user:</span><span class="kwd">$(</span><span class="pln">gcloud</span> <span class="pln">config</span> <span class="pln">get-value</span> <span class="pln">account</span><span class="kwd">)</span><span class="str">&quot;</span>
 <span class="kwd">for</span> <span class="pln">ROLE</span> <span class="kwd">in</span> <span class="pln">roles/cloudaicompanion.user</span> <span class="pln">roles/geminicloudassist.user</span> <span class="str">\
 </span>            <span class="pln">roles/geminicloudassist.investigationCreator</span> <span class="pln">roles/cloudasset.viewer</span><span class="pln">;</span> <span class="kwd">do</span>
   <span class="pln">gcloud</span> <span class="pln">projects</span> <span class="pln">add-iam-policy-binding</span> <span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span> <span class="str">\
@@ -374,9 +495,24 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <td>Run <code>./scripts/05-check-model.sh &lt;another-model-name&gt;</code> with a Gemini model your project can use. Then use that name wherever the text says <code>gemini-3.8-flash</code> (in <code>gitops/base/deployment.yaml</code> and <code>gateway/20-vertex-backend.yaml</code>)</td>
 </tr>
 <tr>
-<td><code>Permission denied</code> on <code>gcloud services enable</code></td>
-<td>You are not Owner</td>
-<td>Ask for Owner, or use a sandbox project</td>
+<td><code>Billing is OFF</code> or <code>billing account ... required</code></td>
+<td>No billing linked to the project</td>
+<td><strong>Billing &gt; Link a billing account</strong> for your project (credits count), then <code>./scripts/enable-apis.sh</code> again</td>
+</tr>
+<tr>
+<td><code>Permission denied</code> when turning on APIs</td>
+<td>You are not Owner of the project</td>
+<td>Ask the project's creator for Owner, or create your own project</td>
+</tr>
+<tr>
+<td><code>Project ... not found</code></td>
+<td>Wrong project ID, or the wrong Google account</td>
+<td>Check the ID at the top of the console, and <code>gcloud config get-value account</code></td>
+</tr>
+<tr>
+<td><code>Not on yet: ...</code></td>
+<td>A new project needs a moment</td>
+<td>Wait one minute, run <code>./scripts/enable-apis.sh</code> again</td>
 </tr>
 <tr>
 <td><code>403 ... aiplatform</code></td>
@@ -385,93 +521,31 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Build the platform with Terraform" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Build the platform with Terraform</h2><p>Stage: <strong>Build</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> create the cluster and the network with one tool (about 15 minutes of waiting)</p>
 <p>Terraform creates the network, cluster, registry and identities from files. (<code>tofu</code> works too.)</p>
-<h3>What it creates, and why</h3>
-<table>
-<thead>
-<tr>
-<th>Resource</th>
-<th>What it is</th>
-<th>Least-privilege or cost note</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>APIs</td>
-<td>The Google APIs the workshop uses</td>
-<td>Only the ones needed</td>
-</tr>
-<tr>
-<td>VPC <code>agents-vpc</code></td>
-<td>A custom network. It starts with no allow rules</td>
-<td>Nothing is open by default</td>
-</tr>
-<tr>
-<td>Subnet <code>agents-nodes</code></td>
-<td>Addresses for nodes, pods and services</td>
-<td>Private Google access is on, so nodes reach Google APIs without a public IP</td>
-</tr>
-<tr>
-<td>Cloud Router and NAT</td>
-<td>Outbound-only internet for private nodes</td>
-<td>Pods can pull charts and images, but nothing from the internet can reach them</td>
-</tr>
-<tr>
-<td>Firewall: control plane to nodes</td>
-<td>Lets the GKE control plane reach admission webhooks on the nodes</td>
-<td>Source is only the control plane range. Target is only nodes that run as the <code>gke-nodes</code> identity. Ports are only the ones webhooks use</td>
-</tr>
-<tr>
-<td>Firewall: deny all ingress</td>
-<td>An explicit, logged deny at the lowest priority</td>
-<td>Blocked connections show up in Cloud Logging</td>
-</tr>
-<tr>
-<td>Artifact Registry <code>agents</code></td>
-<td>Private image registry</td>
-<td>Only the CI identity can write, only Kargo can read</td>
-</tr>
-<tr>
-<td>Service account <code>gke-nodes</code></td>
-<td>The identity of the nodes</td>
-<td>Can only write logs and metrics and read images. It is not the default Compute identity, which has the Editor role</td>
-</tr>
-<tr>
-<td>GKE Autopilot cluster <code>agents-platform</code></td>
-<td>The host cluster. Private nodes, Workload Identity on</td>
-<td>One cluster. Autopilot bills for pod resources only</td>
-</tr>
-<tr>
-<td>Workload Identity Federation for GitHub</td>
-<td>Lets GitHub Actions push images without a key</td>
-<td>Trusts only the <code>main</code> branch of your fork</td>
-</tr>
-<tr>
-<td>Service account <code>ci-builder</code></td>
-<td>The identity GitHub Actions uses</td>
-<td>Writer on one registry, nothing else</td>
-</tr>
-<tr>
-<td>Service account <code>kargo-project-triage-agent</code></td>
-<td>The identity Kargo uses to read the registry</td>
-<td>Reader on one registry, nothing else</td>
-</tr>
-</tbody>
-</table>
-<h3>Read the code</h3>
-<p><strong>Run:</strong> skim the network and firewall part. This is what a reviewer would read before approving.</p>
+<h3>What it creates</h3>
+<ul>
+<li>A private <strong>network</strong> with a closed firewall</li>
+<li>The <strong>GKE Autopilot cluster</strong> <code>agents-platform</code></li>
+<li>A private <strong>image registry</strong> <code>agents</code></li>
+<li>Small <strong>identities</strong> (service accounts) for the nodes, the pipeline and Kargo, each with only what it needs</li>
+</ul>
+<h3>Optional: read the code</h3>
+<p>Curious? This shows the network and firewall part:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">sed</span> <span class="pln">-n</span> <span class="lit">1</span><span class="pln">,140p</span> <span class="pln">infra/main.tf</span></code></pre></div>
 <h3>Apply it</h3>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop/infra</span>
 <span class="pln">terraform</span> <span class="pln">init</span>
 <span class="pln">terraform</span> <span class="pln">plan</span></code></pre></div>
 <p><strong>Verify:</strong> the plan ends with a line like <code>Plan: 3x to add, 0 to change, 0 to destroy.</code> and no errors.</p>
-<p><strong>Run:</strong> (this takes about 10 to 12 minutes, mostly for the cluster)</p>
+<p><strong>Run in the terminal (tab 1):</strong> (this takes about 10 to 12 minutes, mostly for the cluster)</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">terraform</span> <span class="pln">apply</span> <span class="pln">-auto-approve</span></code></pre></div>
-<p><strong>Verify:</strong> the end of the output lists four values: <code>registry</code>, <code>github_wif_provider</code>, <code>github_ci_service_account</code> and <code>get_credentials</code>.</p>
+<p>What you see while you wait: many lines like <code>google_container_cluster.platform: Still creating... [5m0s elapsed]</code>. That is normal. <strong>Do not close the tab</strong> and do not press Ctrl+C. If Cloud Shell disconnects, reconnect and run the same command again: it carries on.</p>
+<p><strong>Verify:</strong> green text <code>Apply complete!</code>, then four values: <code>registry</code>, <code>github_wif_provider</code>, <code>github_ci_service_account</code> and <code>get_credentials</code>.</p>
 <h3>Connect to the cluster</h3>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span>
 <span class="kwd">$(</span><span class="kwd">cd</span> <span class="pln">infra</span> <span class="pln">&amp;&amp;</span> <span class="pln">terraform</span> <span class="pln">output</span> <span class="pln">-raw</span> <span class="pln">get_credentials</span><span class="kwd">)</span>
 <span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">nodes</span>
@@ -519,6 +593,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Create the dev, test and prod vClusters" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Create the dev, test and prod vClusters</h2><p>Stage: <strong>Build</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> create three small environments inside the cluster: dev, test and prod</p>
 <p><div class="image-container"><img alt="How the vClusters sit inside the host cluster" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgNDAwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQwMCIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIxMCIgeT0iMTQiIHdpZHRoPSI3ODAiIGhlaWdodD0iMzcyIiByeD0iMTAiIGZpbGw9IiNGOEY5RkEiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2IDQiLz4KPHRleHQgeD0iMjQiIHk9IjM2IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTIiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPk9uZSBHS0UgQXV0b3BpbG90IGNsdXN0ZXIgIChwcml2YXRlIG5vZGVzLCBjdXN0b20gVlBDLCBDbG91ZCBOQVQpPC90ZXh0Pgo8dGV4dCB4PSIyNCIgeT0iNjYiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzNDNDA0MyI+SG9zdCBwbGF0Zm9ybSAoaW5zdGFsbGVkIG9uY2UpPC90ZXh0Pgo8cmVjdCB4PSIyNCIgeT0iNzYiIHdpZHRoPSIxNDAiIGhlaWdodD0iNTIiIHJ4PSI2IiBmaWxsPSIjRThGMEZFIiBzdHJva2U9IiM0Mjg1RjQiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9Ijk0LjAiIHk9Ijk5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPkFyZ28gQ0Q8L3RleHQ+PHRleHQgeD0iOTQuMCIgeT0iMTE2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnB1bGxzIEdpdDwvdGV4dD4KPHJlY3QgeD0iMTc2IiB5PSI3NiIgd2lkdGg9IjE0MCIgaGVpZ2h0PSI1MiIgcng9IjYiIGZpbGw9IiNFOEYwRkUiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMjQ2LjAiIHk9Ijk5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPkthcmdvPC90ZXh0Pjx0ZXh0IHg9IjI0Ni4wIiB5PSIxMTYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+cHJvbW90ZXM8L3RleHQ+CjxyZWN0IHg9IjMyOCIgeT0iNzYiIHdpZHRoPSIxNDAiIGhlaWdodD0iNTIiIHJ4PSI2IiBmaWxsPSIjRThGMEZFIiBzdHJva2U9IiM0Mjg1RjQiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjM5OC4wIiB5PSI5OS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjMTg1QUJDIj5Qcm9tZXRoZXVzPC90ZXh0Pjx0ZXh0IHg9IjM5OC4wIiB5PSIxMTYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+bWFuYWdlZCAoR01QKTwvdGV4dD4KPHJlY3QgeD0iNDgwIiB5PSI3NiIgd2lkdGg9IjE0MCIgaGVpZ2h0PSI1MiIgcng9IjYiIGZpbGw9IiNFOEYwRkUiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTUwLjAiIHk9Ijk5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPkdyYWZhbmE8L3RleHQ+PHRleHQgeD0iNTUwLjAiIHk9IjExNi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4Ij5kYXNoYm9hcmRzPC90ZXh0Pgo8cmVjdCB4PSI2MzIiIHk9Ijc2IiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjUyIiByeD0iNiIgZmlsbD0iI0U4RjBGRSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI3MDIuMCIgeT0iOTkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzE4NUFCQyI+YWdlbnRnYXRld2F5PC90ZXh0Pjx0ZXh0IHg9IjcwMi4wIiB5PSIxMTYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+bW9kZWwgZG9vcjwvdGV4dD4KPHRleHQgeD0iMjQiIHk9IjE2MiIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj52Q2x1c3RlcnMgKGVhY2ggaGFzIGl0cyBvd24gQVBJIHNlcnZlciwgc2hhcmVzIHRoZSBub2RlcywgY2FwcGVkIGJ5IGEgcXVvdGEpPC90ZXh0Pgo8cmVjdCB4PSIyNCIgeT0iMTcyIiB3aWR0aD0iMjM2IiBoZWlnaHQ9IjE1MCIgcng9IjgiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9IjM2IiB5PSIxOTQiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzM0QTg1MyI+dmNsdXN0ZXItZGV2PC90ZXh0Pgo8cmVjdCB4PSIzNiIgeT0iMjA0IiB3aWR0aD0iMjEyIiBoZWlnaHQ9IjQ0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMzRBODUzIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIxNDIuMCIgeT0iMjIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPnRyaWFnZS1hZ2VudCBwb2RzPC90ZXh0Pjx0ZXh0IHg9IjE0Mi4wIiB5PSIyNDAuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+bmFtZXNwYWNlIGFnZW50czwvdGV4dD4KPHJlY3QgeD0iMzYiIHk9IjI1NiIgd2lkdGg9IjIxMiIgaGVpZ2h0PSI1NCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMTQyLjAiIHk9IjI4MC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5vd24gaWRlbnRpdHk8L3RleHQ+PHRleHQgeD0iMTQyLjAiIHk9IjI5Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4Ij40IENQVSAvIDggR2lCICAvICAxIHJvbGUgc2V0PC90ZXh0Pgo8cmVjdCB4PSIyNzQiIHk9IjE3MiIgd2lkdGg9IjIzNiIgaGVpZ2h0PSIxNTAiIHJ4PSI4IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNGOUFCMDAiIHN0cm9rZS13aWR0aD0iMiIvPgo8dGV4dCB4PSIyODYiIHk9IjE5NCIgdGV4dC1hbmNob3I9InN0YXJ0IiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjRjlBQjAwIj52Y2x1c3Rlci10ZXN0PC90ZXh0Pgo8cmVjdCB4PSIyODYiIHk9IjIwNCIgd2lkdGg9IjIxMiIgaGVpZ2h0PSI0NCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0Y5QUIwMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzkyLjAiIHk9IjIyMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj50cmlhZ2UtYWdlbnQgcG9kczwvdGV4dD48dGV4dCB4PSIzOTIuMCIgeT0iMjQwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPm5hbWVzcGFjZSBhZ2VudHM8L3RleHQ+CjxyZWN0IHg9IjI4NiIgeT0iMjU2IiB3aWR0aD0iMjEyIiBoZWlnaHQ9IjU0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjRjlBQjAwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIzOTIuMCIgeT0iMjgwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPm93biBpZGVudGl0eTwvdGV4dD48dGV4dCB4PSIzOTIuMCIgeT0iMjk3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPjQgQ1BVIC8gOCBHaUIgIC8gIDEgcm9sZSBzZXQ8L3RleHQ+CjxyZWN0IHg9IjUyNCIgeT0iMTcyIiB3aWR0aD0iMjM2IiBoZWlnaHQ9IjE1MCIgcng9IjgiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0VBNDMzNSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9IjUzNiIgeT0iMTk0IiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTIiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiNFQTQzMzUiPnZjbHVzdGVyLXByb2Q8L3RleHQ+CjxyZWN0IHg9IjUzNiIgeT0iMjA0IiB3aWR0aD0iMjEyIiBoZWlnaHQ9IjQ0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI2NDIuMCIgeT0iMjIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPnRyaWFnZS1hZ2VudCBwb2RzPC90ZXh0Pjx0ZXh0IHg9IjY0Mi4wIiB5PSIyNDAuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+bmFtZXNwYWNlIGFnZW50czwvdGV4dD4KPHJlY3QgeD0iNTM2IiB5PSIyNTYiIHdpZHRoPSIyMTIiIGhlaWdodD0iNTQiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNFQTQzMzUiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjY0Mi4wIiB5PSIyODAuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzNDNDA0MyI+b3duIGlkZW50aXR5PC90ZXh0Pjx0ZXh0IHg9IjY0Mi4wIiB5PSIyOTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+OCBDUFUgLyAxNiBHaUIgIC8gIDEgcm9sZSBzZXQ8L3RleHQ+Cjx0ZXh0IHg9IjI0IiB5PSIzNTAiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzVGNjM2OCI+SWRlbnRpdHk6IFdvcmtsb2FkIElkZW50aXR5IHBlciBlbnZpcm9ubWVudCwgbm8ga2V5cy4gICBOZXR3b3JrOiB2Q2x1c3RlciBOZXR3b3JrUG9saWN5IGtlZXBzIGRldiwgdGVzdCBhbmQgcHJvZCBhcGFydC48L3RleHQ+Cjx0ZXh0IHg9IjI0IiB5PSIzNzIiIHRleHQtYW5jaG9yPSJzdGFydCIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzVGNjM2OCI+T3V0c2lkZSB0aGUgY2x1c3RlcjogR2l0SHViIEFjdGlvbnMgKHNjYW4sIGJ1aWxkLCBzaWduKSwgQXJ0aWZhY3QgUmVnaXN0cnksIFZlcnRleCBBSSAoR2VtaW5pKSwgQ2xvdWQgTG9nZ2luZywgVHJhY2UgYW5kIE1vbml0b3JpbmcuPC90ZXh0Pgo8L3N2Zz4K"></div></p>
 <p>A vCluster runs as a few pods on the host. Its pods appear on the host with long names, like <code>triage-agent-abc-x-agents-x-dev</code>.</p>
 <p>Three results matter to you:</p>
@@ -528,12 +604,12 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </ul>
 <h3>Create the shared services first</h3>
 <p>First the Prometheus query frontend, which the vClusters use:</p>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">sed</span> <span class="str">&quot;</span><span class="str">s/PROJECT_ID/</span><span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span><span class="str">/g</span><span class="str">&quot;</span> <span class="pln">k8s/45-gmp-frontend.yaml</span> <span class="pln">|</span> <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">-</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">monitoring</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/frontend</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">300s</span></code></pre></div>
 <p><strong>Verify:</strong> <code>deployment "frontend" successfully rolled out</code>.</p>
 <h3>Create the three vClusters</h3>
-<p><strong>Run:</strong> (about 5 minutes. Autopilot adds nodes as the pods need them)</p>
+<p><strong>Run in the terminal (tab 1):</strong> (about 5 minutes. Autopilot adds nodes as the pods need them)</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/35-vclusters.sh</span></code></pre></div>
 <p><strong>Verify:</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">get</span> <span class="pln">pods</span> <span class="pln">-A</span> <span class="pln">|</span> <span class="pln">grep</span> <span class="pln">vcluster-</span>
@@ -541,7 +617,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>Expect <code>dev-0</code>, <code>test-0</code> and <code>prod-0</code> running, and the four default namespaces inside dev.</p>
 <h3>The isolation policy</h3>
 <p>The script also applied <code>vcluster/isolation.yaml</code> to each host namespace. Read it.</p>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">cat</span> <span class="pln">vcluster/isolation.yaml</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">vcluster-prod</span> <span class="pln">get</span> <span class="pln">networkpolicy</span></code></pre></div>
 <p>Only the same environment, Argo CD and Prometheus may connect. Dev cannot reach prod.</p>
@@ -601,6 +677,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="The secure pipeline: scan, build, push, sign" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">The secure pipeline: scan, build, push, sign</h2><p>Stage: <strong>Build</strong></p>
+<p><strong>Where:</strong> Browser (GitHub), then the terminal</p>
+<p><strong>You will:</strong> build the app image with a secure pipeline and see it in Google Cloud</p>
 <p><div class="image-container"><img alt="The path from a commit to a running pod" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMzQwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjM0MCIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIxMCIgeT0iMjAiIHdpZHRoPSIxMjAiIGhlaWdodD0iNjQiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNEQURDRTAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjcwLjAiIHk9IjQ5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPkdpdCBwdXNoPC90ZXh0Pjx0ZXh0IHg9IjcwLjAiIHk9IjY2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPmFnZW50LyBjaGFuZ2VzPC90ZXh0Pgo8cmVjdCB4PSIxNjAiIHk9IjIwIiB3aWR0aD0iMTMwIiBoZWlnaHQ9IjY0IiByeD0iNiIgZmlsbD0iI0U4RjBGRSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIyMjUuMCIgeT0iNDkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzE4NUFCQyI+R2l0SHViIEFjdGlvbnM8L3RleHQ+PHRleHQgeD0iMjI1LjAiIHk9IjY2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnNjYW4sIGJ1aWxkLCBzaWduPC90ZXh0Pgo8cmVjdCB4PSIzMjAiIHk9IjIwIiB3aWR0aD0iMTMwIiBoZWlnaHQ9IjY0IiByeD0iNiIgZmlsbD0iI0U4RjBGRSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIzODUuMCIgeT0iNDkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzE4NUFCQyI+QXJ0aWZhY3QgUmVnaXN0cnk8L3RleHQ+PHRleHQgeD0iMzg1LjAiIHk9IjY2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPmltYWdlIHYxLjAuTjwvdGV4dD4KPHJlY3QgeD0iNDgwIiB5PSIyMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSI2NCIgcng9IjYiIGZpbGw9IiNFNkY0RUEiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTQ1LjAiIHk9IjQ5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxMzczMzMiPkthcmdvIFdhcmVob3VzZTwvdGV4dD48dGV4dCB4PSI1NDUuMCIgeT0iNjYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+ZmluZHMgbmV3IGltYWdlPC90ZXh0Pgo8cmVjdCB4PSI2NDAiIHk9IjIwIiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjY0IiByeD0iNiIgZmlsbD0iI0U2RjRFQSIgc3Ryb2tlPSIjMzRBODUzIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI3MTUuMCIgeT0iNDkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzEzNzMzMyI+RnJlaWdodDwvdGV4dD48dGV4dCB4PSI3MTUuMCIgeT0iNjYuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+b25lIGltYWdlIGRpZ2VzdDwvdGV4dD4KPGxpbmUgeDE9IjEzMCIgeTE9IjUyIiB4Mj0iMTYwIiB5Mj0iNTIiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxsaW5lIHgxPSIyOTAiIHkxPSI1MiIgeDI9IjMyMCIgeTI9IjUyIiBzdHJva2U9IiM1RjYzNjgiIHN0cm9rZS13aWR0aD0iMiIgbWFya2VyLWVuZD0idXJsKCNhKSIvPgo8bGluZSB4MT0iNDUwIiB5MT0iNTIiIHgyPSI0ODAiIHkyPSI1MiIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPGxpbmUgeDE9IjYxMCIgeTE9IjUyIiB4Mj0iNjQwIiB5Mj0iNTIiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxyZWN0IHg9IjMwIiB5PSIxMzAiIHdpZHRoPSIxNjAiIGhlaWdodD0iNTIiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjExMC4wIiB5PSIxNTMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzNDNDA0MyI+U3RhZ2U6IGRldjwvdGV4dD48dGV4dCB4PSIxMTAuMCIgeT0iMTcwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPmF1dG88L3RleHQ+CjxyZWN0IHg9IjMwIiB5PSIyMDYiIHdpZHRoPSIxNjAiIGhlaWdodD0iNDQiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjExMC4wIiB5PSIyMjUuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzNDNDA0MyI+R2l0IGJyYW5jaDwvdGV4dD48dGV4dCB4PSIxMTAuMCIgeT0iMjQyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnN0YWdlL2RldjwvdGV4dD4KPHJlY3QgeD0iMzAiIHk9IjI3NCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMTEwLjAiIHk9IjI5Ni4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5BcmdvIENEIGFwcDwvdGV4dD48dGV4dCB4PSIxMTAuMCIgeT0iMzEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnZDbHVzdGVyIHZjbHVzdGVyLWRldjwvdGV4dD4KPGxpbmUgeDE9IjExMCIgeTE9IjE4MiIgeDI9IjExMCIgeTI9IjIwNiIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPGxpbmUgeDE9IjExMCIgeTE9IjI1MCIgeDI9IjExMCIgeTI9IjI3NCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPHJlY3QgeD0iMjkwIiB5PSIxMzAiIHdpZHRoPSIxNjAiIGhlaWdodD0iNTIiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNGOUFCMDAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjM3MC4wIiB5PSIxNTMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzNDNDA0MyI+U3RhZ2U6IHRlc3Q8L3RleHQ+PHRleHQgeD0iMzcwLjAiIHk9IjE3MC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4Ij5hdXRvLCBhZnRlciBkZXY8L3RleHQ+CjxyZWN0IHg9IjI5MCIgeT0iMjA2IiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjQ0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjRjlBQjAwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIzNzAuMCIgeT0iMjI1LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPkdpdCBicmFuY2g8L3RleHQ+PHRleHQgeD0iMzcwLjAiIHk9IjI0Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4Ij5zdGFnZS90ZXN0PC90ZXh0Pgo8cmVjdCB4PSIyOTAiIHk9IjI3NCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0Y5QUIwMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzcwLjAiIHk9IjI5Ni4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5BcmdvIENEIGFwcDwvdGV4dD48dGV4dCB4PSIzNzAuMCIgeT0iMzEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnZDbHVzdGVyIHZjbHVzdGVyLXRlc3Q8L3RleHQ+CjxsaW5lIHgxPSIzNzAiIHkxPSIxODIiIHgyPSIzNzAiIHkyPSIyMDYiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxsaW5lIHgxPSIzNzAiIHkxPSIyNTAiIHgyPSIzNzAiIHkyPSIyNzQiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxyZWN0IHg9IjU1MCIgeT0iMTMwIiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjUyIiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI2MzAuMCIgeT0iMTUzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPlN0YWdlOiBwcm9kPC90ZXh0Pjx0ZXh0IHg9IjYzMC4wIiB5PSIxNzAuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzVGNjM2OCI+YSBwZXJzb24gYXBwcm92ZXM8L3RleHQ+CjxyZWN0IHg9IjU1MCIgeT0iMjA2IiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjQ0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI2MzAuMCIgeT0iMjI1LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPkdpdCBicmFuY2g8L3RleHQ+PHRleHQgeD0iNjMwLjAiIHk9IjI0Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4Ij5zdGFnZS9wcm9kPC90ZXh0Pgo8cmVjdCB4PSI1NTAiIHk9IjI3NCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0VBNDMzNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjMwLjAiIHk9IjI5Ni4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5BcmdvIENEIGFwcDwvdGV4dD48dGV4dCB4PSI2MzAuMCIgeT0iMzEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiPnZDbHVzdGVyIHZjbHVzdGVyLXByb2Q8L3RleHQ+CjxsaW5lIHgxPSI2MzAiIHkxPSIxODIiIHgyPSI2MzAiIHkyPSIyMDYiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxsaW5lIHgxPSI2MzAiIHkxPSIyNTAiIHgyPSI2MzAiIHkyPSIyNzQiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIi8+CjxsaW5lIHgxPSI3MTUiIHkxPSI4NCIgeDI9IjcxNSIgeTI9IjEwMCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPGxpbmUgeDE9IjExMCIgeTE9IjEwMCIgeDI9IjcxNSIgeTI9IjEwMCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiLz4KPGxpbmUgeDE9IjExMCIgeTE9IjEwMCIgeDI9IjExMCIgeTI9IjEzMCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPGxpbmUgeDE9IjM3MCIgeTE9IjEwMCIgeDI9IjM3MCIgeTI9IjEzMCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPGxpbmUgeDE9IjYzMCIgeTE9IjEwMCIgeDI9IjYzMCIgeTI9IjEzMCIgc3Ryb2tlPSIjNUY2MzY4IiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPC9zdmc+Cg=="></div></p>
 <p>Every push to <code>main</code> that changes the agent runs <code>.github/workflows/ci.yaml</code>. It has six jobs, and each one is a gate: if a gate fails, nothing reaches the registry.</p>
 <table>
@@ -652,14 +730,22 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>No keys: GitHub proves who it is with a short-lived token, accepted only for your fork's <code>main</code> branch.</p>
 <h3>Give the pipeline its settings</h3>
 <p>The workflow reads four repository variables. They are not secrets, they are names and IDs.</p>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop/infra</span>
 <span class="kwd">echo</span> <span class="str">&quot;</span><span class="str">REGION=</span><span class="str">${</span><span class="pln">REGION</span><span class="str">}</span><span class="str">&quot;</span>
 <span class="kwd">echo</span> <span class="str">&quot;</span><span class="str">PROJECT_ID=</span><span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span><span class="str">&quot;</span>
 <span class="kwd">echo</span> <span class="str">&quot;</span><span class="str">WIF_PROVIDER=</span><span class="kwd">$(</span><span class="pln">terraform</span> <span class="pln">output</span> <span class="pln">-raw</span> <span class="pln">github_wif_provider</span><span class="kwd">)</span><span class="str">&quot;</span>
 <span class="kwd">echo</span> <span class="str">&quot;</span><span class="str">CI_SERVICE_ACCOUNT=</span><span class="kwd">$(</span><span class="pln">terraform</span> <span class="pln">output</span> <span class="pln">-raw</span> <span class="pln">github_ci_service_account</span><span class="kwd">)</span><span class="str">&quot;</span>
 <span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span></code></pre></div>
-<p>In your fork: <strong>Settings &gt; Secrets and variables &gt; Actions &gt; Variables tab &gt; New repository variable</strong>. Add the four printed above: <code>REGION</code>, <code>PROJECT_ID</code>, <code>WIF_PROVIDER</code>, <code>CI_SERVICE_ACCOUNT</code>.</p>
+<p>Now copy each value into GitHub. Do this <strong>four times</strong>, once per line printed above:</p>
+<ol>
+<li>Open your fork on GitHub. Click <strong>Settings</strong> (the gear, in the top menu of the repository, not your profile).</li>
+<li>Left menu: <strong>Secrets and variables</strong> &gt; <strong>Actions</strong>.</li>
+<li>Click the <strong>Variables</strong> tab (next to Secrets). Click <strong>New repository variable</strong>.</li>
+<li><strong>Name:</strong> the part before <code>=</code>, for example <code>REGION</code>. <strong>Value:</strong> the part after <code>=</code>, for example <code>us-central1</code>. No spaces, no quotes.</li>
+<li>Click <strong>Add variable</strong>.</li>
+</ol>
+<p><strong>Verify:</strong> the Variables tab lists four: <code>CI_SERVICE_ACCOUNT</code>, <code>PROJECT_ID</code>, <code>REGION</code>, <code>WIF_PROVIDER</code>.</p>
 <aside class="warning"><p>Use the <strong>Variables</strong> tab, not the Secrets tab. The workflow reads <code>vars.*</code>. A value in the wrong tab gives an empty string and a confusing error.</p></aside>
 
 <h3>Run the pipeline</h3>
@@ -736,6 +822,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Identity: who can do what" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Identity: who can do what</h2><p>Stage: <strong>Secure</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> give each environment its own small permission to call the AI model</p>
 <p><div class="image-container"><img alt="Identity: no keys anywhere" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMTkwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjE5MCIgZmlsbD0iI2ZmZiIvPgo8ZyBmb250LXNpemU9IjEzIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KPHJlY3QgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjgwIiByeD0iOCIgZmlsbD0iI0U2RjRFQSIgc3Ryb2tlPSIjMzRBODUzIiBzdHJva2Utd2lkdGg9IjIiLz4KPHRleHQgeD0iODUiIHk9Ijc0IiBmaWxsPSIjMTM3MzMzIiBmb250LXdlaWdodD0iNTAwIj5BZ2VudCBwb2Q8L3RleHQ+PHRleHQgeD0iODUiIHk9Ijk2IiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj5ubyBrZXkgZmlsZSBpbnNpZGU8L3RleHQ+CjxyZWN0IHg9IjIyMCIgeT0iNDAiIHdpZHRoPSIxNTAiIGhlaWdodD0iODAiIHJ4PSI4IiBmaWxsPSIjRThGMEZFIiBzdHJva2U9IiM0Mjg1RjQiIHN0cm9rZS13aWR0aD0iMiIvPgo8dGV4dCB4PSIyOTUiIHk9Ijc0IiBmaWxsPSIjMTg1QUJDIiBmb250LXdlaWdodD0iNTAwIj5TZXJ2aWNlQWNjb3VudDwvdGV4dD48dGV4dCB4PSIyOTUiIHk9Ijk2IiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj50cmlhZ2UtYWdlbnQ8L3RleHQ+CjxyZWN0IHg9IjQzMCIgeT0iNDAiIHdpZHRoPSIxNTAiIGhlaWdodD0iODAiIHJ4PSI4IiBmaWxsPSIjRkVGN0UwIiBzdHJva2U9IiNGOUFCMDAiIHN0cm9rZS13aWR0aD0iMiIvPgo8dGV4dCB4PSI1MDUiIHk9Ijc0IiBmaWxsPSIjQjA2MDAwIiBmb250LXdlaWdodD0iNTAwIj5JQU0gYmluZGluZzwvdGV4dD48dGV4dCB4PSI1MDUiIHk9Ijk2IiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj5haXBsYXRmb3JtLnVzZXI8L3RleHQ+CjxyZWN0IHg9IjY0MCIgeT0iNDAiIHdpZHRoPSIxNTAiIGhlaWdodD0iODAiIHJ4PSI4IiBmaWxsPSIjRkNFOEU2IiBzdHJva2U9IiNFQTQzMzUiIHN0cm9rZS13aWR0aD0iMiIvPgo8dGV4dCB4PSI3MTUiIHk9Ijc0IiBmaWxsPSIjQjMxNDEyIiBmb250LXdlaWdodD0iNTAwIj5WZXJ0ZXggQUk8L3RleHQ+PHRleHQgeD0iNzE1IiB5PSI5NiIgZmlsbD0iIzVGNjM2OCIgZm9udC1zaXplPSIxMiI+R2VtaW5pPC90ZXh0Pgo8L2c+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMTYwIiB5MT0iODAiIHgyPSIyMTgiIHkyPSI4MCIvPjxsaW5lIHgxPSIzNzAiIHkxPSI4MCIgeDI9IjQyOCIgeTI9IjgwIi8+PGxpbmUgeDE9IjU4MCIgeTE9IjgwIiB4Mj0iNjM4IiB5Mj0iODAiLz48L2c+CjxnIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1RjYzNjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0ZXh0IHg9IjE5MCIgeT0iNjgiPnJ1bnMgYXM8L3RleHQ+PHRleHQgeD0iNDAwIiB5PSI2OCI+Z3JhbnRlZDwvdGV4dD48dGV4dCB4PSI2MTAiIHk9IjY4Ij5hbGxvd3M8L3RleHQ+PC9nPgo8dGV4dCB4PSI0MDAiIHk9IjE2MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzVGNjM2OCI+VGhlIElBTSBiaW5kaW5nIG5hbWVzIHRoZSBTZXJ2aWNlQWNjb3VudDogbmFtZXNwYWNlIGFnZW50cywgbmFtZSB0cmlhZ2UtYWdlbnQ8L3RleHQ+Cjwvc3ZnPgo="></div></p>
 <p>The agent proves who it is with <strong>Workload Identity</strong>: a short-lived token, no key. Each environment gets its own identity.</p>
 <h3>The principals</h3>
@@ -801,7 +889,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </table>
 <p>Nobody gets Owner, Editor or a key. In step 16 you remove dev's access, and prod is not affected.</p>
 <h3>How the bindings work</h3>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/40-identity.sh</span></code></pre></div>
 <p><strong>Verify:</strong> the script prints eight <code>bound ...</code> lines. To list them yourself:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">projects</span> <span class="pln">get-iam-policy</span> <span class="str">${</span><span class="pln">PROJECT_ID</span><span class="str">}</span> <span class="str">\
@@ -836,6 +924,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Install the platform tools on the host" data-mins="25"><div class="instructions"><div class="inner"><h2 class="step-title">Install the platform tools on the host</h2><p>Stage: <strong>Deploy</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1), then the browser</p>
+<p><strong>You will:</strong> install the tools, then open their web pages</p>
 <p>These tools run once on the host cluster and serve all three environments. This is the cost saving: one Argo CD, one Kargo, one Prometheus, one Grafana.</p>
 <h3>8.1 Argo CD</h3>
 <p><strong>Why:</strong> Argo CD makes each environment match Git.</p>
@@ -921,7 +1011,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p><strong>Verify:</strong> the last lines show the total requested CPU go down (for example from about 15 to about 8 vCPU) and <code>pending pods: 0</code>.</p>
 <h3>8.7 Open the web UIs</h3>
 <p>Every tool has a web page. Open a private tunnel to all of them:</p>
-<p>Open a <strong>second terminal tab</strong> (in Cloud Shell: the <strong>+</strong> next to the tab name), and run:</p>
+<p>Open <strong>terminal tab 2</strong>: in Cloud Shell, click the <strong>+</strong> next to the tab name. In tab 2, run:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span>
 <span class="pln">./scripts/open-uis.sh</span></code></pre></div>
 <p>It prints a table like this, with your own passwords:</p>
@@ -962,7 +1052,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Open:</strong> on a laptop, click the address. In Cloud Shell: <strong>Web Preview</strong> (eye icon, top right) &gt; <strong>Change port</strong> &gt; type the port &gt; <strong>Change and Preview</strong>.</p>
-<p>Leave this terminal tab open, it keeps the tunnels alive. If a page stops loading later, run <code>./scripts/open-uis.sh</code> again.</p>
+<p><strong>Leave tab 2 running</strong>, and go back to <strong>tab 1</strong> for the next commands. It keeps the pages open. If a page stops loading later, run <code>./scripts/open-uis.sh</code> again.</p>
 <p><strong>First look, 2 minutes each:</strong></p>
 <ol>
 <li><strong>Argo CD</strong> (8080): log in. <strong>Settings &gt; Clusters</strong> shows only <code>in-cluster</code> for now.</li>
@@ -1023,6 +1113,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Connect Git, Argo CD and Kargo, then deploy" data-mins="25"><div class="instructions"><div class="inner"><h2 class="step-title">Connect Git, Argo CD and Kargo, then deploy</h2><p>Stage: <strong>Deploy</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1) and the tool pages in the browser</p>
+<p><strong>You will:</strong> deploy the app to dev, test and prod, and watch it happen</p>
 <p>This is where everything meets. Read the picture in your head before you run the commands:</p>
 <ol>
 <li>CI pushes a new image.</li>
@@ -1096,14 +1188,16 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>First create the project, which also creates the namespace:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">kargo/project.yaml</span>
 <span class="pln">kubectl</span> <span class="kwd">wait</span> <span class="pln">--for</span><span class="pln">=</span><span class="pln">jsonpath</span><span class="pln">=</span><span class="str">&#x27;{.status.phase}&#x27;</span><span class="pln">=</span><span class="pln">Active</span> <span class="pln">namespace/triage-agent</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">60s</span> <span class="lit">2</span><span class="pln">&gt;/dev/null</span> <span class="pln">||</span> <span class="pln">sleep</span> <span class="lit">10</span></code></pre></div>
-<p>Now the Secret. Paste your token where it says so:</p>
-<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">printf</span> <span class="str">&quot;Paste your GitHub token and press Enter: &quot;</span><span class="pln">;</span> <span class="kwd">read</span> <span class="pln">-rs</span> <span class="pln">GH_TOKEN</span><span class="pln">;</span> <span class="kwd">echo</span>   <span class="com"># works in bash and zsh
-</span><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">create</span> <span class="pln">secret</span> <span class="pln">generic</span> <span class="pln">git-credentials</span> <span class="str">\
+<p>Now the token, in <strong>two</strong> parts. Run the first box <strong>alone</strong>:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">printf</span> <span class="str">&quot;Paste your GitHub token and press Enter: &quot;</span><span class="pln">;</span> <span class="kwd">read</span> <span class="pln">-rs</span> <span class="pln">GH_TOKEN</span><span class="pln">;</span> <span class="kwd">echo</span></code></pre></div>
+<p>It asks for the token. Paste it (from your notes, step 2) and press <strong>Enter</strong>. <strong>Nothing shows while you paste</strong>: that is on purpose, the token stays hidden. Then run the second box:</p>
+<div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">create</span> <span class="pln">secret</span> <span class="pln">generic</span> <span class="pln">git-credentials</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">repoURL</span><span class="pln">=</span><span class="str">${</span><span class="pln">GIT_REPO_URL</span><span class="str">}</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">username</span><span class="pln">=</span><span class="str">${</span><span class="pln">GIT_USER</span><span class="str">}</span> <span class="str">\
 </span>    <span class="pln">--from-literal</span><span class="pln">=</span><span class="pln">password</span><span class="pln">=</span><span class="str">&quot;</span><span class="str">${</span><span class="pln">GH_TOKEN</span><span class="str">}</span><span class="str">&quot;</span>
 <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">triage-agent</span> <span class="pln">label</span> <span class="pln">secret</span> <span class="pln">git-credentials</span> <span class="pln">kargo.akuity.io/cred-type</span><span class="pln">=</span><span class="pln">git</span>
 <span class="kwd">unset</span> <span class="pln">GH_TOKEN</span></code></pre></div>
+<p><strong>Verify:</strong> <code>secret/git-credentials created</code> and <code>secret/git-credentials labeled</code>.</p>
 <h3>9.4 Apply the Argo CD project and the Kargo pipeline</h3>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/argocd/project.yaml</span>
 <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">.rendered/argocd/applicationset.yaml</span>
@@ -1199,8 +1293,10 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tr>
 </tbody>
 </table></div></div></google-codelab-step><google-codelab-step label="Autoscaling with an HPA" data-mins="8"><div class="instructions"><div class="inner"><h2 class="step-title">Autoscaling with an HPA</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> let the app add copies of itself when busy</p>
 <p>The Horizontal Pod Autoscaler (HPA) adds replicas when CPU goes up. It is built into Kubernetes and needs no extra install. The vCluster provides a metrics server for it.</p>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">apply</span> <span class="pln">-f</span> <span class="pln">k8s/20-hpa.yaml</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">get</span> <span class="pln">hpa</span></code></pre></div>
 <p><strong>Verify:</strong> the HPA shows <code>cpu: &lt;some number&gt;%/60%</code>, with 1 minimum and 4 maximum replicas. If the number shows <code>&lt;unknown&gt;</code>, wait one minute.</p>
@@ -1228,6 +1324,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 10</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Observe: logs and metrics" data-mins="15"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: logs and metrics</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Browser (Google Cloud and Prometheus), terminal for one command</p>
+<p><strong>You will:</strong> read the app's logs and numbers</p>
 <p><div class="image-container"><img alt="What to look at: logs, metrics, traces" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjMwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjIzMCIgZmlsbD0iI2ZmZiIvPgo8ZyBmb250LXNpemU9IjEzIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KPHRleHQgeD0iMjAiIHk9IjI4IiBmb250LXNpemU9IjE0IiBmaWxsPSIjM0M0MDQzIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPkxvZ3M8L3RleHQ+CjxyZWN0IHg9IjIwIiB5PSI0MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNFNkY0RUEiIHN0cm9rZT0iIzM0QTg1MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMTIwIiB5PSI2NCIgZmlsbD0iIzEzNzMzMyIgZm9udC13ZWlnaHQ9IjUwMCI+QWdlbnQgd3JpdGVzIEpTT048L3RleHQ+PHRleHQgeD0iMTIwIiB5PSI4MiIgZmlsbD0iIzVGNjM2OCIgZm9udC1zaXplPSIxMiI+dG8gc3Rkb3V0PC90ZXh0Pgo8cmVjdCB4PSIzMDAiIHk9IjQwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjU2IiByeD0iNiIgZmlsbD0iI0U4RjBGRSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MDAiIHk9IjY0IiBmaWxsPSIjMTg1QUJDIiBmb250LXdlaWdodD0iNTAwIj5DbG91ZCBMb2dnaW5nPC90ZXh0Pjx0ZXh0IHg9IjQwMCIgeT0iODIiIGZpbGw9IiM1RjYzNjgiIGZvbnQtc2l6ZT0iMTIiPm5vIHNldHVwIG9uIEdLRTwvdGV4dD4KPHJlY3QgeD0iNTgwIiB5PSI0MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0RBRENFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjgwIiB5PSI2NCIgZmlsbD0iIzNDNDA0MyIgZm9udC13ZWlnaHQ9IjUwMCI+TG9ncyBFeHBsb3JlcjwvdGV4dD48dGV4dCB4PSI2ODAiIHk9IjgyIiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj5sYXRlbmN5LCB0b2tlbnMsIGVycm9yczwvdGV4dD4KPHRleHQgeD0iMjAiIHk9IjEzOCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzNDNDA0MyIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5NZXRyaWNzIGFuZCB0b2tlbnM8L3RleHQ+CjxyZWN0IHg9IjIwIiB5PSIxNTAiIHdpZHRoPSIyMDAiIGhlaWdodD0iNTYiIHJ4PSI2IiBmaWxsPSIjRTZGNEVBIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjEyMCIgeT0iMTc0IiBmaWxsPSIjMTM3MzMzIiBmb250LXdlaWdodD0iNTAwIj5BZ2VudCBleHBvc2VzPC90ZXh0Pjx0ZXh0IHg9IjEyMCIgeT0iMTkyIiBmaWxsPSIjNUY2MzY4IiBmb250LXNpemU9IjEyIj4vbWV0cmljczwvdGV4dD4KPHJlY3QgeD0iMzAwIiB5PSIxNTAiIHdpZHRoPSIyMDAiIGhlaWdodD0iNTYiIHJ4PSI2IiBmaWxsPSIjRThGMEZFIiBzdHJva2U9IiM0Mjg1RjQiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjQwMCIgeT0iMTc0IiBmaWxsPSIjMTg1QUJDIiBmb250LXdlaWdodD0iNTAwIj5NYW5hZ2VkIFByb21ldGhldXM8L3RleHQ+PHRleHQgeD0iNDAwIiB5PSIxOTIiIGZpbGw9IiM1RjYzNjgiIGZvbnQtc2l6ZT0iMTIiPnZpYSBQb2RNb25pdG9yaW5nPC90ZXh0Pgo8cmVjdCB4PSI1ODAiIHk9IjE1MCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1NiIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0RBRENFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjgwIiB5PSIxNzQiIGZpbGw9IiMzQzQwNDMiIGZvbnQtd2VpZ2h0PSI1MDAiPk1ldHJpY3MgRXhwbG9yZXIsIGFsZXJ0czwvdGV4dD48dGV4dCB4PSI2ODAiIHk9IjE5MiIgZmlsbD0iIzVGNjM2OCIgZm9udC1zaXplPSIxMiI+UHJvbVFMPC90ZXh0Pgo8L2c+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMjIwIiB5MT0iNjgiIHgyPSIyOTgiIHkyPSI2OCIvPjxsaW5lIHgxPSI1MDAiIHkxPSI2OCIgeDI9IjU3OCIgeTI9IjY4Ii8+PGxpbmUgeDE9IjIyMCIgeTE9IjE3OCIgeDI9IjI5OCIgeTI9IjE3OCIvPjxsaW5lIHgxPSI1MDAiIHkxPSIxNzgiIHgyPSI1NzgiIHkyPSIxNzgiLz48L2c+Cjwvc3ZnPgo="></div></p>
 <p>Logs: what happened. Metrics: how much and how fast. Traces (step 12): where the time went.</p>
 <h3>Logs</h3>
@@ -1332,6 +1430,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 11</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Observe: traces with OpenTelemetry" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Observe: traces with OpenTelemetry</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Browser (Google Cloud Trace)</p>
+<p><strong>You will:</strong> see where the time of one request goes</p>
 <p><strong>Why:</strong> a metric tells you the request was slow. A <strong>trace</strong> tells you where: waiting for the model, running the tool, or something else.</p>
 <p><strong>What:</strong> the agent sends traces with OpenTelemetry to Cloud Trace.</p>
 <p><strong>How:</strong> nothing to install. Make some traffic, then look.</p>
@@ -1366,6 +1466,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 12</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Dashboards and alerts" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Dashboards and alerts</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Browser (Grafana and Google Cloud), terminal for alerts</p>
+<p><strong>You will:</strong> build a dashboard and two alerts</p>
 <h3>Grafana</h3>
 <p>Open <strong>Grafana</strong> (port 3000 from step 8.7). If the page does not load, run <code>./scripts/open-uis.sh</code> again.</p>
 <p>Log in as <code>admin</code> with the password that <code>./scripts/open-uis.sh</code> printed.</p>
@@ -1412,7 +1514,10 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <ol start="3">
-<li>Send some traffic and watch the panels move. In a terminal tab run <code>./scripts/traffic.sh 120</code>: it asks the agent a question every two seconds for two minutes.</li>
+<li>Send some traffic and watch the panels move. Open <strong>terminal tab 3</strong> (the <strong>+</strong>) and run:
+   <code>cd ~/gke-agents-workshop &amp;&amp; source scripts/env.sh
+   ./scripts/traffic.sh 120</code>
+   It asks the agent a question every two seconds, for two minutes.</li>
 </ol>
 <p>Change <code>vcluster-dev</code> to <code>vcluster-prod</code> to see prod. One Grafana serves every environment.</p>
 <h3>Alerts</h3>
@@ -1421,7 +1526,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <li><strong>Error ratio above 5%</strong> (from metrics)</li>
 <li><strong>PermissionDenied in logs</strong> (fires in step 16)</li>
 </ul>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">gcloud</span> <span class="pln">alpha</span> <span class="pln">monitoring</span> <span class="pln">policies</span> <span class="pln">create</span> <span class="pln">--policy-from-file</span><span class="pln">=</span><span class="pln">monitoring/alert-policy.json</span>
 <span class="pln">gcloud</span> <span class="pln">alpha</span> <span class="pln">monitoring</span> <span class="pln">policies</span> <span class="pln">create</span> <span class="pln">--policy-from-file</span><span class="pln">=</span><span class="pln">monitoring/alert-permission-denied.json</span>
 <span class="pln">gcloud</span> <span class="pln">alpha</span> <span class="pln">monitoring</span> <span class="pln">policies</span> <span class="pln">list</span> <span class="pln">--format</span><span class="pln">=</span><span class="str">&quot;table(displayName,enabled)&quot;</span></code></pre></div>
@@ -1461,6 +1566,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 13</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="One door to the model: agentgateway" data-mins="25"><div class="instructions"><div class="inner"><h2 class="step-title">One door to the model: agentgateway</h2><p>Stage: <strong>Secure</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1), then the browser</p>
+<p><strong>You will:</strong> put a gateway between the app and the AI model, and test it</p>
 <p><div class="image-container"><img alt="agentgateway: the gateway holds the model identity and the rules" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjcwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjI3MCIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIxMCIgeT0iMzAiIHdpZHRoPSIxNTAiIGhlaWdodD0iNjQiIHJ4PSI2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9Ijg1LjAiIHk9IjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj50cmlhZ2UtYWdlbnQ8L3RleHQ+PHRleHQgeD0iODUuMCIgeT0iNzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPnlvdXIgUHl0aG9uIGFnZW50PC90ZXh0Pgo8cmVjdCB4PSIzMDAiIHk9IjMwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjY0IiByeD0iNiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MDAuMCIgeT0iNTgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMzQzQwNDMiPmFnZW50Z2F0ZXdheTwvdGV4dD48dGV4dCB4PSI0MDAuMCIgeT0iNzgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPm9uZSBkb29yIHRvIHRoZSBtb2RlbDwvdGV4dD4KPHJlY3QgeD0iNjQwIiB5PSIzMCIgd2lkdGg9IjE1MCIgaGVpZ2h0PSI2NCIgcng9IjYiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0VBNDMzNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNzE1LjAiIHk9IjU4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjM0M0MDQzIj5WZXJ0ZXggQUk8L3RleHQ+PHRleHQgeD0iNzE1LjAiIHk9Ijc4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyIiBmaWxsPSIjNUY2MzY4Ij5HZW1pbmkgbW9kZWw8L3RleHQ+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMTYwIiB5MT0iNjIiIHgyPSIyOTgiIHkyPSI2MiIvPjxsaW5lIHgxPSI1MDAiIHkxPSI2MiIgeDI9IjYzOCIgeTI9IjYyIi8+PC9nPgo8ZyBmb250LXNpemU9IjExIiBmaWxsPSIjNUY2MzY4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj48dGV4dCB4PSIyMjkiIHk9IjUyIj5PcGVuQUkgQVBJPC90ZXh0Pjx0ZXh0IHg9IjU2OSIgeT0iNTIiPldvcmtsb2FkIElkZW50aXR5PC90ZXh0PjwvZz4KPHRleHQgeD0iNTMwIiB5PSIxNTAiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiMxODVBQkMiPlBvbGljaWVzIG9uIHRoZSBnYXRld2F5PC90ZXh0Pgo8cmVjdCB4PSI1MjAiIHk9IjE2MiIgd2lkdGg9IjI3MCIgaGVpZ2h0PSIyNiIgcng9IjQiIGZpbGw9IiNFOEYwRkUiLz48dGV4dCB4PSI1MzIiIHk9IjE4MCIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNDNDA0MyI+UHJvbXB0IGd1YXJkOiBibG9ja3MgY2FyZCBudW1iZXJzICg0MDMpPC90ZXh0Pgo8cmVjdCB4PSI1MjAiIHk9IjE5NCIgd2lkdGg9IjI3MCIgaGVpZ2h0PSIyNiIgcng9IjQiIGZpbGw9IiNFOEYwRkUiLz48dGV4dCB4PSI1MzIiIHk9IjIxMiIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNDNDA0MyI+VG9rZW4gYnVkZ2V0IHBlciBtaW51dGUgKDQyOSk8L3RleHQ+CjxyZWN0IHg9IjUyMCIgeT0iMjI2IiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI2IiByeD0iNCIgZmlsbD0iI0U4RjBGRSIvPjx0ZXh0IHg9IjUzMiIgeT0iMjQ0IiBmb250LXNpemU9IjEyIiBmaWxsPSIjM0M0MDQzIj5NZXRyaWNzLCB0cmFjZXMgYW5kIGFjY2VzcyBsb2dzPC90ZXh0Pgo8L3N2Zz4K"></div></p>
 <p><strong>Why:</strong> one place to hold the model identity, limit tokens and block bad prompts.</p>
 <p><strong>What:</strong> <a href="https://agentgateway.dev/">agentgateway</a>, an open-source AI proxy on the Gateway API.</p>
@@ -1554,6 +1661,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 14</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Gemini Cloud Assist" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Gemini Cloud Assist</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Browser (Google Cloud Console)</p>
+<p><strong>You will:</strong> get Gemini Cloud Assist ready</p>
 <p><strong>Why:</strong> in steps 16 and 17, Cloud Assist finds the cause and writes the fix. Get it ready now.</p>
 <p><strong>What:</strong> Gemini Cloud Assist is a Google Cloud service in the console. It has two parts you use:</p>
 <table>
@@ -1621,6 +1730,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 15</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Break it: Detect and Diagnose" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Break it: Detect and Diagnose</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Terminal (tabs 1 and 3) and the browser</p>
+<p><strong>You will:</strong> break the app on purpose, then let Cloud Assist find out why</p>
 <p><div class="image-container"><img alt="The SRE loop: Detect, Diagnose, Remediate, Prevent" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgMjkwIiBmb250LWZhbWlseT0iUm9ib3RvLEFyaWFsLHNhbnMtc2VyaWYiPgo8ZGVmcz48bWFya2VyIGlkPSJhIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAgMEwxMCA1TDAgMTB6IiBmaWxsPSIjNUY2MzY4Ii8+PC9tYXJrZXI+PC9kZWZzPgo8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjI5MCIgZmlsbD0iI2ZmZiIvPgo8ZyB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iNzAiIHI9IjQ4IiBmaWxsPSIjNDI4NUY0Ii8+PHRleHQgeD0iMTAwIiB5PSI3NiIgZmlsbD0iI2ZmZiIgZm9udC1zaXplPSIxNyIgZm9udC13ZWlnaHQ9IjUwMCI+RGV0ZWN0PC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMDAiIGN5PSI3MCIgcj0iNDgiIGZpbGw9IiNFQTQzMzUiLz48dGV4dCB4PSIzMDAiIHk9Ijc2IiBmaWxsPSIjZmZmIiBmb250LXNpemU9IjE3IiBmb250LXdlaWdodD0iNTAwIj5EaWFnbm9zZTwvdGV4dD4KPGNpcmNsZSBjeD0iNTAwIiBjeT0iNzAiIHI9IjQ4IiBmaWxsPSIjRjlBQjAwIi8+PHRleHQgeD0iNTAwIiB5PSI3NiIgZmlsbD0iI2ZmZiIgZm9udC1zaXplPSIxNyIgZm9udC13ZWlnaHQ9IjUwMCI+UmVtZWRpYXRlPC90ZXh0Pgo8Y2lyY2xlIGN4PSI3MDAiIGN5PSI3MCIgcj0iNDgiIGZpbGw9IiMzNEE4NTMiLz48dGV4dCB4PSI3MDAiIHk9Ijc2IiBmaWxsPSIjZmZmIiBmb250LXNpemU9IjE3IiBmb250LXdlaWdodD0iNTAwIj5QcmV2ZW50PC90ZXh0Pgo8L2c+CjxnIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2EpIj48bGluZSB4MT0iMTUwIiB5MT0iNzAiIHgyPSIyNDgiIHkyPSI3MCIvPjxsaW5lIHgxPSIzNTAiIHkxPSI3MCIgeDI9IjQ0OCIgeTI9IjcwIi8+PGxpbmUgeDE9IjU1MCIgeTE9IjcwIiB4Mj0iNjQ4IiB5Mj0iNzAiLz48L2c+CjxnIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzQzQwNDMiIHRleHQtYW5jaG9yPSJtaWRkbGUiPgo8dGV4dCB4PSIxMDAiIHk9IjE0NiI+QWxlcnQgZmlyZXMsPC90ZXh0Pjx0ZXh0IHg9IjEwMCIgeT0iMTYyIj5lcnJvciByYXRpbyByaXNlczwvdGV4dD4KPHRleHQgeD0iMzAwIiB5PSIxNDYiPkxvZ3MsIGF1ZGl0IGxvZyw8L3RleHQ+PHRleHQgeD0iMzAwIiB5PSIxNjIiPkdlbWluaSBDbG91ZCBBc3Npc3Q8L3RleHQ+Cjx0ZXh0IHg9IjUwMCIgeT0iMTQ2Ij5SZXN0b3JlIHRoZTwvdGV4dD48dGV4dCB4PSI1MDAiIHk9IjE2MiI+SUFNIGJpbmRpbmc8L3RleHQ+Cjx0ZXh0IHg9IjcwMCIgeT0iMTQ2Ij5BbGVydHMsIFRlcnJhZm9ybSw8L3RleHQ+PHRleHQgeD0iNzAwIiB5PSIxNjIiPnN0YXJ0dXAgY2hlY2s8L3RleHQ+PC9nPgo8cGF0aCBkPSJNNzAwIDE4NSBRNzAwIDI0MCA0MDAgMjQwIFExMDAgMjQwIDEwMCAxODUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVGNjM2OCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI2IDQiIG1hcmtlci1lbmQ9InVybCgjYSkiLz4KPHRleHQgeD0iNDAwIiB5PSIyNzQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM1RjYzNjgiPmV2ZXJ5IGluY2lkZW50IG1ha2VzIHRoZSBuZXh0IG9uZSBmYXN0ZXI8L3RleHQ+Cjwvc3ZnPgo="></div></p>
 <p>You break it, Cloud Assist finds and fixes it, you approve.</p>
 <p>There are two paths. Use <strong>Path A</strong> if step 15 let you create an investigation. Use <strong>Path B</strong> if it did not. Both end in the same fix.</p>
@@ -1628,7 +1739,7 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>For this exercise, the dev agent should call the model directly with its own identity. Remove the gateway variable you set in 14.4:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="kwd">set</span> <span class="pln">env</span> <span class="pln">deployment/triage-agent</span> <span class="pln">GATEWAY_URL-</span>
 <span class="pln">vc</span> <span class="pln">dev</span> <span class="pln">kubectl</span> <span class="pln">-n</span> <span class="pln">agents</span> <span class="pln">rollout</span> <span class="pln">status</span> <span class="pln">deployment/triage-agent</span> <span class="pln">--timeout</span><span class="pln">=</span><span class="pln">180s</span></code></pre></div>
-<p>Start traffic in a <strong>new terminal tab</strong> and leave it running:</p>
+<p>Start traffic in <strong>terminal tab 3</strong> (open it with <strong>+</strong> if needed) and leave it running:</p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="kwd">cd</span> <span class="pln">~/gke-agents-workshop</span> <span class="pln">&amp;&amp;</span> <span class="kwd">source</span> <span class="pln">scripts/env.sh</span>
 <span class="pln">./scripts/traffic.sh</span> <span class="lit">900</span></code></pre></div>
 <p>Every line in that tab must say <code>ok</code> before you break anything.</p>
@@ -1703,6 +1814,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </tbody>
 </table>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 16</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Remediate and Prevent" data-mins="12"><div class="instructions"><div class="inner"><h2 class="step-title">Remediate and Prevent</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Browser (Cloud Assist), terminal for the fix</p>
+<p><strong>You will:</strong> fix it and make sure it does not happen again</p>
 <h3>Remediate</h3>
 <p>Cloud Assist writes the fix. You read it, then approve it.</p>
 <p><strong>Path A: from the investigation</strong></p>
@@ -1737,6 +1850,8 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 <p>Ask for the Terraform too: <em>Write the Terraform for the roles/aiplatform.user binding for this principal.</em> Read it, and keep it only if it matches <code>infra/</code>.</p>
 <p>Write a short note: what happened, how you saw it, what Cloud Assist said and what you changed. This is your blameless post-incident review.</p>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 17</code> does this step with a check after each part. It pauses at each console step and checks the result.</p></div></div></google-codelab-step><google-codelab-step label="Security review" data-mins="20"><div class="instructions"><div class="inner"><h2 class="step-title">Security review</h2><p>Stage: <strong>Secure</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> check the security of what you built</p>
 <p>For each point: what is the worst case, and what limits it?</p>
 <h3>Data flows</h3>
 <table>
@@ -1930,8 +2045,10 @@ pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
 </span>    <span class="pln">--role</span><span class="pln">=</span><span class="pln">roles/editor</span> <span class="pln">--condition</span><span class="pln">=</span><span class="pln">None</span></code></pre></div>
 <p>In an organization, the policy <code>iam.automaticIamGrantsForDefaultServiceAccounts</code> stops this grant for every new project.</p>
 <p><strong>Backup (command line):</strong> <code>./scripts/run-steps.sh 18</code> does this step with a check after each part.</p></div></div></google-codelab-step><google-codelab-step label="Clean up" data-mins="10"><div class="instructions"><div class="inner"><h2 class="step-title">Clean up</h2><p>Stage: <strong>Operate</strong></p>
+<p><strong>Where:</strong> Terminal (tab 1)</p>
+<p><strong>You will:</strong> delete everything, so it stops costing money</p>
 <p>Do this at the end of the workshop, and again at the end of the day if you stop. It stops the billing.</p>
-<p><strong>Run:</strong></p>
+<p><strong>Run in the terminal (tab 1):</strong></p>
 <div class="code"><button class="copy" title="Copy"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#BDC1C6" d="M16 1H4a2 2 0 00-2 2v14h2V3h12V1zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11v14z"/></svg></button><pre><code><span class="pln">./scripts/99-cleanup.sh</span></code></pre></div>
 <p>It deletes the cluster, network, registry, identities, IAM bindings and alerts.</p>
 <p><strong>Verify:</strong></p>
