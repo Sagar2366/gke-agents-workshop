@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 230" font-family="Roboto,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F6368"/></marker></defs>
+<rect width="800" height="230" fill="#fff"/>
+<g font-size="13" text-anchor="middle">
+<text x="20" y="28" font-size="14" fill="#3C4043" font-weight="500" text-anchor="start">Logs</text>
+<rect x="20" y="40" width="200" height="56" rx="6" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/><text x="120" y="64" fill="#137333" font-weight="500">Agent writes JSON</text><text x="120" y="82" fill="#5F6368" font-size="12">to stdout</text>
+<rect x="300" y="40" width="200" height="56" rx="6" fill="#E8F0FE" stroke="#4285F4" stroke-width="2"/><text x="400" y="64" fill="#185ABC" font-weight="500">Cloud Logging</text><text x="400" y="82" fill="#5F6368" font-size="12">no setup on GKE</text>
+<rect x="580" y="40" width="200" height="56" rx="6" fill="#fff" stroke="#DADCE0" stroke-width="2"/><text x="680" y="64" fill="#3C4043" font-weight="500">Logs Explorer</text><text x="680" y="82" fill="#5F6368" font-size="12">latency, tokens, errors</text>
+<text x="20" y="138" font-size="14" fill="#3C4043" font-weight="500" text-anchor="start">Metrics and tokens</text>
+<rect x="20" y="150" width="200" height="56" rx="6" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/><text x="120" y="174" fill="#137333" font-weight="500">Agent exposes</text><text x="120" y="192" fill="#5F6368" font-size="12">/metrics</text>
+<rect x="300" y="150" width="200" height="56" rx="6" fill="#E8F0FE" stroke="#4285F4" stroke-width="2"/><text x="400" y="174" fill="#185ABC" font-weight="500">Managed Prometheus</text><text x="400" y="192" fill="#5F6368" font-size="12">via PodMonitoring</text>
+<rect x="580" y="150" width="200" height="56" rx="6" fill="#fff" stroke="#DADCE0" stroke-width="2"/><text x="680" y="174" fill="#3C4043" font-weight="500">Metrics Explorer, alerts</text><text x="680" y="192" fill="#5F6368" font-size="12">PromQL</text>
+</g>
+<g stroke="#5F6368" stroke-width="2" marker-end="url(#a)"><line x1="220" y1="68" x2="298" y2="68"/><line x1="500" y1="68" x2="578" y2="68"/><line x1="220" y1="178" x2="298" y2="178"/><line x1="500" y1="178" x2="578" y2="178"/></g>
+</svg>

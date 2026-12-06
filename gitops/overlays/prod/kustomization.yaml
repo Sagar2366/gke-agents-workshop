@@ -1,0 +1,9 @@
+# Kargo writes the image digest here when it promotes to prod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agents
+resources: [../../base]
+patches:
+- target: {kind: Deployment, name: triage-agent}
+  patch: |-
+    - {op: replace, path: /spec/replicas, value: 3}

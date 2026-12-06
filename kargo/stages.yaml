@@ -1,0 +1,84 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata: {name: promote, namespace: triage-agent}
+spec:
+  vars:
+  - {name: gitRepo, value: GIT_REPO_URL}
+  - {name: imageRepo, value: REGION-docker.pkg.dev/PROJECT_ID/agents/triage-agent}
+  - {name: stage, value: ""}
+  steps:
+  - uses: git-clone
+    config:
+      repoURL: ${{ vars.gitRepo }}
+      checkout:
+      - branch: main
+        path: ./src
+      - branch: stage/${{ vars.stage }}
+        create: true
+        path: ./out
+  - uses: git-clear
+    config: {path: ./out}
+  - uses: kustomize-set-image
+    as: set-image
+    config:
+      path: ./src/gitops/overlays/${{ vars.stage }}
+      images:
+      - image: ${{ vars.imageRepo }}
+        digest: ${{ imageFrom(vars.imageRepo).Digest }}   # deploy by digest: what was scanned is what runs
+  - uses: kustomize-build
+    config:
+      path: ./src/gitops/overlays/${{ vars.stage }}
+      outPath: ./out/manifests.yaml
+  - uses: git-commit
+    as: commit
+    config:
+      path: ./out
+      message: 'promote ${{ vars.stage }}: ${{ imageFrom(vars.imageRepo).Tag }} (${{ imageFrom(vars.imageRepo).Digest }})'
+  - uses: git-push
+    config: {path: ./out}
+  - uses: argocd-update
+    config:
+      apps:
+      - name: triage-agent-${{ vars.stage }}
+        sources:
+        - repoURL: ${{ vars.gitRepo }}
+          desiredCommitFromStep: commit
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata: {name: dev, namespace: triage-agent}
+spec:
+  requestedFreight:
+  - origin: {kind: Warehouse, name: triage-agent}
+    sources: {direct: true}
+  promotionTemplate:
+    spec:
+      steps:
+      - task: {name: promote}
+        vars: [{name: stage, value: dev}]
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata: {name: test, namespace: triage-agent}
+spec:
+  requestedFreight:
+  - origin: {kind: Warehouse, name: triage-agent}
+    sources: {stages: [dev]}
+  promotionTemplate:
+    spec:
+      steps:
+      - task: {name: promote}
+        vars: [{name: stage, value: test}]
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata: {name: prod, namespace: triage-agent}
+spec:
+  requestedFreight:
+  - origin: {kind: Warehouse, name: triage-agent}
+    sources: {stages: [test]}
+  promotionTemplate:
+    spec:
+      steps:
+      - task: {name: promote}
+        vars: [{name: stage, value: prod}]

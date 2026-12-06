@@ -1,0 +1,34 @@
+# One Application per environment. Argo CD (on the host) PULLS branch stage/<env> from Git and applies it
+# inside that environment's vCluster. Kargo moves the branches forward; it never touches a cluster itself.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: triage-agent, namespace: argocd}
+spec:
+  generators:
+  - list:
+      elements:
+      - {env: dev}
+      - {env: test}
+      - {env: prod}
+  template:
+    metadata:
+      name: 'triage-agent-{{env}}'
+      annotations:
+        kargo.akuity.io/authorized-stage: 'triage-agent:{{env}}'
+    spec:
+      project: triage-agent
+      source:
+        repoURL: GIT_REPO_URL
+        targetRevision: 'stage/{{env}}'
+        path: .
+      destination:
+        name: 'vcluster-{{env}}'
+        namespace: agents
+      ignoreDifferences:           # KEDA / the HPA own the replica count, Argo CD must not fight them
+      - {group: apps, kind: Deployment, jsonPointers: [/spec/replicas]}
+      - group: apps                 # step 17 sets GATEWAY_URL by hand to try the gateway; do not revert it
+        kind: Deployment
+        jqPathExpressions: ['.spec.template.spec.containers[].env[] | select(.name == "GATEWAY_URL")']
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]

@@ -1,0 +1,53 @@
+# Applied on the HOST. Lets tools that speak the Prometheus HTTP API (KEDA, Grafana) query Managed Prometheus.
+# Replace PROJECT_ID before applying (the codelab does it with sed). Least privilege: its identity only gets roles/monitoring.viewer.
+apiVersion: v1
+kind: Namespace
+metadata: {name: monitoring}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gmp-frontend, namespace: monitoring}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: monitoring}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      serviceAccountName: gmp-frontend
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: frontend
+        image: gke.gcr.io/prometheus-engine/frontend:v0.15.3-gke.0
+        args:
+        - --web.listen-address=:9090
+        - --query.project-id=PROJECT_ID
+        ports: [{name: web, containerPort: 9090}]
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        readinessProbe: {httpGet: {path: /-/ready, port: web}}
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 250m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend, namespace: monitoring}
+spec:
+  selector: {app: frontend}
+  ports: [{name: web, port: 9090, targetPort: web}]
+---
+# Only Grafana and the vCluster syncer may call the frontend.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: frontend-ingress, namespace: monitoring}
+spec:
+  podSelector: {matchLabels: {app: frontend}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    - namespaceSelector: {matchExpressions: [{key: kubernetes.io/metadata.name, operator: In, values: [vcluster-dev, vcluster-test, vcluster-prod]}]}

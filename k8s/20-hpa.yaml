@@ -1,0 +1,12 @@
+# Applied INSIDE a vCluster:   vc dev kubectl apply -f k8s/20-hpa.yaml
+# Scales on CPU. Needs the vCluster metrics server (enabled in vcluster/common.yaml).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: triage-agent, namespace: agents}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: triage-agent}
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+  - type: Resource
+    resource: {name: cpu, target: {type: Utilization, averageUtilization: 60}}

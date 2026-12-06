@@ -1,0 +1,9 @@
+# Applied on the HOST (not inside a vCluster), once per environment. NS is replaced by vcluster-dev, vcluster-test or vcluster-prod.
+# Why on the host: Managed Prometheus runs on the host and the PodMonitoring resource type does not exist inside a vCluster.
+# The agent pods are synced to the host namespace with their labels, so this selector finds them.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata: {name: triage-agent, namespace: NS}
+spec:
+  selector: {matchLabels: {app: triage-agent}}
+  endpoints: [{port: 8080, path: /metrics, interval: 30s}]

@@ -1,0 +1,30 @@
+# kagent runs an agent as a Kubernetes resource. Its model calls go through agentgateway.
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata: {name: gemini-via-gateway, namespace: kagent}
+spec:
+  model: gemini-3.8-flash
+  provider: OpenAI
+  apiKeySecret: kagent-gateway-key        # the gateway ignores it; kagent requires one
+  apiKeySecretKey: OPENAI_API_KEY
+  openAI:
+    baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+---
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata: {name: sre-helper, namespace: kagent}
+spec:
+  description: Read-only helper that explains why pods in the dev, test and prod environments are unhealthy.
+  type: Declarative
+  declarative:
+    modelConfig: gemini-via-gateway
+    systemMessage: |
+      You are an SRE assistant. You only read cluster state. Look at pods, events and logs in the
+      namespaces vcluster-dev, vcluster-test and vcluster-prod (each vCluster's pods appear there on the host, with names ending in -x-agents-x-<env>). Explain the likely cause in plain language.
+      Never change anything.
+    tools:
+    - type: McpServer
+      mcpServer:
+        name: kagent-tool-server
+        kind: RemoteMCPServer
+        toolNames: [k8s_get_resources, k8s_get_pod_logs, k8s_get_events, k8s_describe_resource]

@@ -1,0 +1,14 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata: {name: triage-agent}
+---
+# New freight goes to dev and test by itself. Prod always waits for a person.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata: {name: triage-agent, namespace: triage-agent}
+spec:
+  promotionPolicies:
+  - stageSelector: {name: dev}
+    autoPromotionEnabled: true
+  - stageSelector: {name: test}
+    autoPromotionEnabled: true

@@ -1,0 +1,26 @@
+# Two guardrails at the gateway: a token budget, and a regex block on obvious PII.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: llm-token-budget, namespace: agentgateway-system}
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: vertex-ai}
+  traffic:
+    rateLimit:
+      local:
+      - {tokens: 20000, unit: Minutes}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: prompt-guard, namespace: agentgateway-system}
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: vertex-ai}
+  backend:
+    ai:
+      promptGuard:
+        request:
+        - response: {message: "Rejected: do not send card numbers to the model"}
+          regex:
+            action: Reject
+            matches: ['\b(?:\d[ -]*?){13,16}\b']

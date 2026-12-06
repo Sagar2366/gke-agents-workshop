@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 290" font-family="Roboto,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F6368"/></marker></defs>
+<rect width="800" height="290" fill="#fff"/>
+<rect x="6" y="24" width="112" height="48" rx="8" fill="#4285F4"/><text x="62" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Plan</text>
+<line x1="118" y1="48" x2="138" y2="48" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<text x="62" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#4285F4">AI HELPS</text>
+<text x="62" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI drafts specs</text>
+<text x="62" y="136" text-anchor="middle" font-size="12" fill="#3C4043">and compares</text>
+<text x="62" y="152" text-anchor="middle" font-size="12" fill="#3C4043">options</text>
+<text x="62" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="62" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You decide the</text>
+<text x="62" y="212" text-anchor="middle" font-size="12" fill="#3C4043">scope</text>
+<rect x="140" y="24" width="112" height="48" rx="8" fill="#34A853"/><text x="196" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Code</text>
+<line x1="252" y1="48" x2="272" y2="48" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<text x="196" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#34A853">AI HELPS</text>
+<text x="196" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI writes and</text>
+<text x="196" y="136" text-anchor="middle" font-size="12" fill="#3C4043">explains code</text>
+<text x="196" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="196" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You review the</text>
+<text x="196" y="212" text-anchor="middle" font-size="12" fill="#3C4043">diff</text>
+<rect x="274" y="24" width="112" height="48" rx="8" fill="#F9AB00"/><text x="330" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Build</text>
+<line x1="386" y1="48" x2="406" y2="48" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<text x="330" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#F9AB00">AI HELPS</text>
+<text x="330" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI explains build</text>
+<text x="330" y="136" text-anchor="middle" font-size="12" fill="#3C4043">and config errors</text>
+<text x="330" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="330" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You own the</text>
+<text x="330" y="212" text-anchor="middle" font-size="12" fill="#3C4043">pipeline</text>
+<rect x="408" y="24" width="112" height="48" rx="8" fill="#EA4335"/><text x="464" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Test</text>
+<line x1="520" y1="48" x2="540" y2="48" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<text x="464" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#EA4335">AI HELPS</text>
+<text x="464" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI suggests</text>
+<text x="464" y="136" text-anchor="middle" font-size="12" fill="#3C4043">test cases</text>
+<text x="464" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="464" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You set the bar</text>
+<text x="464" y="212" text-anchor="middle" font-size="12" fill="#3C4043">for done</text>
+<rect x="542" y="24" width="112" height="48" rx="8" fill="#4285F4"/><text x="598" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Deploy</text>
+<line x1="654" y1="48" x2="674" y2="48" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<text x="598" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#4285F4">AI HELPS</text>
+<text x="598" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI checks the</text>
+<text x="598" y="136" text-anchor="middle" font-size="12" fill="#3C4043">manifest</text>
+<text x="598" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="598" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You approve the</text>
+<text x="598" y="212" text-anchor="middle" font-size="12" fill="#3C4043">promotion</text>
+<rect x="676" y="24" width="112" height="48" rx="8" fill="#34A853"/><text x="732" y="54" text-anchor="middle" font-size="16" font-weight="500" fill="#fff">Operate</text>
+<text x="732" y="102" text-anchor="middle" font-size="11" font-weight="500" fill="#34A853">AI HELPS</text>
+<text x="732" y="120" text-anchor="middle" font-size="12" fill="#3C4043">AI explains logs</text>
+<text x="732" y="136" text-anchor="middle" font-size="12" fill="#3C4043">and alerts</text>
+<text x="732" y="178" text-anchor="middle" font-size="11" font-weight="500" fill="#5F6368">HUMAN STILL</text>
+<text x="732" y="196" text-anchor="middle" font-size="12" fill="#3C4043">You make the</text>
+<text x="732" y="212" text-anchor="middle" font-size="12" fill="#3C4043">call</text>
+<line x1="10" y1="238" x2="790" y2="238" stroke="#DADCE0"/>
+<text x="400" y="266" text-anchor="middle" font-size="13" fill="#5F6368">The stages are the same as before. What changes is how fast you move through them, and how much you check.</text>
+</svg>

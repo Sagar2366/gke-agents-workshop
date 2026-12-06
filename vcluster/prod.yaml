@@ -1,0 +1,15 @@
+# vCluster "prod": a hard ceiling on what it may use. The quota is also your cost cap.
+policies:
+  resourceQuota:
+    enabled: true
+    quota:
+      requests.cpu: 8
+      requests.memory: 16Gi
+      limits.cpu: 16
+      limits.memory: 32Gi
+      count/pods: 40
+      services.loadbalancers: 0
+      services.nodeports: 0
+controlPlane:
+  proxy:
+    extraSANs: ["prod.vcluster-prod.svc", "prod.vcluster-prod.svc.cluster.local"]   # Argo CD connects with this name

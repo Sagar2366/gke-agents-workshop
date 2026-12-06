@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: triage-agent, labels: {app: triage-agent}}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: triage-agent}}
+  template:
+    metadata: {labels: {app: triage-agent}}
+    spec:
+      serviceAccountName: triage-agent
+      automountServiceAccountToken: false      # the agent never calls the Kubernetes API, so it gets no API token
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: agent
+        image: REGION-docker.pkg.dev/PROJECT_ID/agents/triage-agent
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: GOOGLE_CLOUD_PROJECT, value: PROJECT_ID}
+        - {name: GOOGLE_CLOUD_LOCATION, value: global}
+        - {name: MODEL_NAME, value: gemini-3.8-flash}
+        - {name: OTEL_ENABLED, value: "1"}
+        - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts: [{name: tmp, mountPath: /tmp}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+        livenessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+      volumes: [{name: tmp, emptyDir: {}}]

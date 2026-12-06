@@ -1,0 +1,15 @@
+# vCluster "test": a hard ceiling on what it may use. The quota is also your cost cap.
+policies:
+  resourceQuota:
+    enabled: true
+    quota:
+      requests.cpu: 4
+      requests.memory: 8Gi
+      limits.cpu: 8
+      limits.memory: 16Gi
+      count/pods: 30
+      services.loadbalancers: 0
+      services.nodeports: 0
+controlPlane:
+  proxy:
+    extraSANs: ["test.vcluster-test.svc", "test.vcluster-test.svc.cluster.local"]   # Argo CD connects with this name

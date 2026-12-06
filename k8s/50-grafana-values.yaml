@@ -1,0 +1,21 @@
+# Helm values for the grafana/grafana chart (host, namespace monitoring). The only data source is Managed Prometheus via the GMP frontend.
+# The admin password is NOT here: it comes from the Secret "grafana-admin", created by the codelab with a random value.
+admin:
+  existingSecret: grafana-admin
+  userKey: admin-user
+  passwordKey: admin-password
+service: {type: ClusterIP}
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+    - name: Managed Prometheus
+      type: prometheus
+      access: proxy
+      url: http://frontend.monitoring.svc.cluster.local:9090
+      isDefault: true
+      jsonData: {timeInterval: 30s, httpMethod: POST}
+securityContext: {runAsNonRoot: true, runAsUser: 472, runAsGroup: 472}
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 512Mi}

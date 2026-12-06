@@ -1,0 +1,31 @@
+# The gateway, not the agent, talks to Vertex AI. It uses its own Workload Identity (ambient credentials).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: vertex-ai, namespace: agentgateway-system}
+spec:
+  ai:
+    provider:
+      vertexai:
+        model: gemini-3.8-flash
+        projectId: PROJECT_ID
+        region: global
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: vertex-gcp-auth, namespace: agentgateway-system}
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: vertex-ai}
+  backend:
+    auth:
+      gcp: {type: AccessToken}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: vertex-ai, namespace: agentgateway-system}
+spec:
+  parentRefs: [{name: agentgateway-proxy, namespace: agentgateway-system}]
+  rules:
+  - matches: [{path: {type: PathPrefix, value: /v1/chat/completions}}]
+    backendRefs:
+    - {name: vertex-ai, namespace: agentgateway-system, group: agentgateway.dev, kind: AgentgatewayBackend}

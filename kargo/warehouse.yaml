@@ -1,0 +1,11 @@
+# Watches Artifact Registry for new image tags (CI pushes v1.0.N). Each new image becomes Freight.
+# Registry access: Workload Identity, impersonating kargo-project-triage-agent (read-only). No Secret.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata: {name: triage-agent, namespace: triage-agent}
+spec:
+  subscriptions:
+  - image:
+      repoURL: REGION-docker.pkg.dev/PROJECT_ID/agents/triage-agent
+      imageSelectionStrategy: SemVer
+      constraint: ^v1.0.0   # tags look like v1.0.1, v1.0.2 ...

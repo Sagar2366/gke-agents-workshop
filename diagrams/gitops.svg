@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" font-family="Roboto,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F6368"/></marker></defs>
+<rect width="800" height="340" fill="#fff"/>
+<rect x="10" y="20" width="120" height="64" rx="6" fill="#fff" stroke="#DADCE0" stroke-width="2"/><text x="70.0" y="49.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Git push</text><text x="70.0" y="66.0" text-anchor="middle" font-size="11" fill="#5F6368">agent/ changes</text>
+<rect x="160" y="20" width="130" height="64" rx="6" fill="#E8F0FE" stroke="#4285F4" stroke-width="2"/><text x="225.0" y="49.0" text-anchor="middle" font-size="13" font-weight="500" fill="#185ABC">GitHub Actions</text><text x="225.0" y="66.0" text-anchor="middle" font-size="11" fill="#5F6368">scan, build, sign</text>
+<rect x="320" y="20" width="130" height="64" rx="6" fill="#E8F0FE" stroke="#4285F4" stroke-width="2"/><text x="385.0" y="49.0" text-anchor="middle" font-size="13" font-weight="500" fill="#185ABC">Artifact Registry</text><text x="385.0" y="66.0" text-anchor="middle" font-size="11" fill="#5F6368">image v1.0.N</text>
+<rect x="480" y="20" width="130" height="64" rx="6" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/><text x="545.0" y="49.0" text-anchor="middle" font-size="13" font-weight="500" fill="#137333">Kargo Warehouse</text><text x="545.0" y="66.0" text-anchor="middle" font-size="11" fill="#5F6368">finds new image</text>
+<rect x="640" y="20" width="150" height="64" rx="6" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/><text x="715.0" y="49.0" text-anchor="middle" font-size="13" font-weight="500" fill="#137333">Freight</text><text x="715.0" y="66.0" text-anchor="middle" font-size="11" fill="#5F6368">one image digest</text>
+<line x1="130" y1="52" x2="160" y2="52" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="290" y1="52" x2="320" y2="52" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="450" y1="52" x2="480" y2="52" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="610" y1="52" x2="640" y2="52" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="130" width="160" height="52" rx="6" fill="#fff" stroke="#34A853" stroke-width="2"/><text x="110.0" y="153.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Stage: dev</text><text x="110.0" y="170.0" text-anchor="middle" font-size="11" fill="#5F6368">auto</text>
+<rect x="30" y="206" width="160" height="44" rx="6" fill="#fff" stroke="#34A853" stroke-width="2"/><text x="110.0" y="225.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Git branch</text><text x="110.0" y="242.0" text-anchor="middle" font-size="11" fill="#5F6368">stage/dev</text>
+<rect x="30" y="274" width="160" height="50" rx="6" fill="#fff" stroke="#34A853" stroke-width="2"/><text x="110.0" y="296.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Argo CD app</text><text x="110.0" y="313.0" text-anchor="middle" font-size="11" fill="#5F6368">vCluster vcluster-dev</text>
+<line x1="110" y1="182" x2="110" y2="206" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="110" y1="250" x2="110" y2="274" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<rect x="290" y="130" width="160" height="52" rx="6" fill="#fff" stroke="#F9AB00" stroke-width="2"/><text x="370.0" y="153.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Stage: test</text><text x="370.0" y="170.0" text-anchor="middle" font-size="11" fill="#5F6368">auto, after dev</text>
+<rect x="290" y="206" width="160" height="44" rx="6" fill="#fff" stroke="#F9AB00" stroke-width="2"/><text x="370.0" y="225.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Git branch</text><text x="370.0" y="242.0" text-anchor="middle" font-size="11" fill="#5F6368">stage/test</text>
+<rect x="290" y="274" width="160" height="50" rx="6" fill="#fff" stroke="#F9AB00" stroke-width="2"/><text x="370.0" y="296.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Argo CD app</text><text x="370.0" y="313.0" text-anchor="middle" font-size="11" fill="#5F6368">vCluster vcluster-test</text>
+<line x1="370" y1="182" x2="370" y2="206" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="370" y1="250" x2="370" y2="274" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<rect x="550" y="130" width="160" height="52" rx="6" fill="#fff" stroke="#EA4335" stroke-width="2"/><text x="630.0" y="153.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Stage: prod</text><text x="630.0" y="170.0" text-anchor="middle" font-size="11" fill="#5F6368">a person approves</text>
+<rect x="550" y="206" width="160" height="44" rx="6" fill="#fff" stroke="#EA4335" stroke-width="2"/><text x="630.0" y="225.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Git branch</text><text x="630.0" y="242.0" text-anchor="middle" font-size="11" fill="#5F6368">stage/prod</text>
+<rect x="550" y="274" width="160" height="50" rx="6" fill="#fff" stroke="#EA4335" stroke-width="2"/><text x="630.0" y="296.0" text-anchor="middle" font-size="13" font-weight="500" fill="#3C4043">Argo CD app</text><text x="630.0" y="313.0" text-anchor="middle" font-size="11" fill="#5F6368">vCluster vcluster-prod</text>
+<line x1="630" y1="182" x2="630" y2="206" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="630" y1="250" x2="630" y2="274" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="715" y1="84" x2="715" y2="100" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="110" y1="100" x2="715" y2="100" stroke="#5F6368" stroke-width="2"/>
+<line x1="110" y1="100" x2="110" y2="130" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="370" y1="100" x2="370" y2="130" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+<line x1="630" y1="100" x2="630" y2="130" stroke="#5F6368" stroke-width="2" marker-end="url(#a)"/>
+</svg>

@@ -1,0 +1,11 @@
+# Only pods in the same namespace may call the agent. Metrics scraping is allowed by vcluster/isolation.yaml on the host,
+# because a vCluster cannot see the host namespace gmp-system.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: triage-agent-ingress}
+spec:
+  podSelector: {matchLabels: {app: triage-agent}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}

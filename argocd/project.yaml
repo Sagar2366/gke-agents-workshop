@@ -1,0 +1,17 @@
+# An Argo CD Project limits what Applications may do: this repo, these three vClusters, these kinds.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: triage-agent, namespace: argocd}
+spec:
+  sourceRepos: [GIT_REPO_URL]
+  destinations:
+  - {name: vcluster-dev, namespace: agents}
+  - {name: vcluster-test, namespace: agents}
+  - {name: vcluster-prod, namespace: agents}
+  clusterResourceWhitelist:
+  - {group: "", kind: Namespace}
+  namespaceResourceWhitelist:
+  - {group: "", kind: ServiceAccount}
+  - {group: "", kind: Service}
+  - {group: apps, kind: Deployment}
+  - {group: networking.k8s.io, kind: NetworkPolicy}

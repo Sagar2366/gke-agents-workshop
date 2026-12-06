@@ -1,0 +1,16 @@
+{
+  "displayName": "triage-agent: error ratio above 5%",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "agent error ratio > 0.05 for 2m",
+    "conditionPrometheusQueryLanguage": {
+      "query": "sum(rate(agent_requests_total{status=\"error\"}[5m])) / sum(rate(agent_requests_total[5m])) > 0.05",
+      "duration": "120s",
+      "evaluationInterval": "30s"
+    }
+  }],
+  "documentation": {
+    "content": "The triage agent is failing more than 5% of requests. Runbook: check Logs Explorer for severity>=ERROR in namespace vcluster-dev, then check recent IAM changes for the agent principal.",
+    "mimeType": "text/markdown"
+  }
+}

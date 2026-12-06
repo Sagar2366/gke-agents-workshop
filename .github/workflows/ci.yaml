@@ -1,0 +1,103 @@
+# Secure pipeline: scan the code, scan the pipeline, build, scan the image, push, sign.
+# Nothing here holds a key. GitHub proves who it is with a short-lived OIDC token (Workload Identity Federation).
+name: ci
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [agent/**, .github/workflows/**]
+  pull_request:
+    paths: [agent/**, .github/workflows/**, gitops/**, infra/**]
+
+permissions: {}   # deny everything by default; each job asks for what it needs
+
+env:
+  REGISTRY: ${{ vars.REGION }}-docker.pkg.dev/${{ vars.PROJECT_ID }}/agents
+  IMAGE: triage-agent
+
+jobs:
+  scan-code:                       # source code, secrets, dependencies
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with: {fetch-depth: 0, persist-credentials: false}
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with: {python-version: "3.12"}
+    - name: Secrets in code and history (gitleaks)
+      run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact
+    - name: Insecure code patterns (semgrep)
+      run: |
+        pip install semgrep
+        semgrep scan --error --config p/python --config p/secrets agent
+    - name: Python security linter (bandit)
+      run: |
+        pip install bandit
+        bandit -r agent -ll
+    - name: Known vulnerabilities in dependencies (pip-audit)
+      run: |
+        pip install pip-audit
+        pip-audit -r agent/requirements.txt
+
+  scan-config:                     # Dockerfile, Kubernetes manifests, Terraform
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with: {persist-credentials: false}
+    - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        scan-type: config
+        scan-ref: .
+        severity: HIGH,CRITICAL
+        exit-code: "1"
+
+  scan-pipeline:                   # this very file: injection, over-broad permissions, unpinned actions
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with: {persist-credentials: false}
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with: {python-version: "3.12"}
+    - run: |
+        pip install zizmor
+        zizmor --min-severity medium .github/workflows
+
+  build:                           # only on main, and only if every scan passed
+    if: github.event_name != 'pull_request'
+    needs: [scan-code, scan-config, scan-pipeline]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write              # lets this job ask GitHub for an OIDC token, nothing more
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with: {persist-credentials: false}
+    - id: auth
+      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+      with:
+        workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+        service_account: ${{ vars.CI_SERVICE_ACCOUNT }}
+        token_format: access_token
+    - name: Build
+      env: {RUN_NUMBER: "${{ github.run_number }}"}
+      run: |
+        echo "TAG=v1.0.${RUN_NUMBER}" >> "$GITHUB_ENV"
+        docker build -t "${REGISTRY}/${IMAGE}:v1.0.${RUN_NUMBER}" agent
+    - name: Scan the image (fails on HIGH or CRITICAL that has a fix)
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ env.TAG }}
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: "1"
+    - name: Push
+      env: {TOKEN: "${{ steps.auth.outputs.access_token }}"}
+      run: |
+        echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "${REGISTRY%%/*}"
+        docker push "${REGISTRY}/${IMAGE}:${TAG}"
+        echo "DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${REGISTRY}/${IMAGE}:${TAG}")" >> "$GITHUB_ENV"
+    - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+    - name: Sign the digest (keyless, tied to this workflow run)
+      run: cosign sign --yes "${DIGEST}"

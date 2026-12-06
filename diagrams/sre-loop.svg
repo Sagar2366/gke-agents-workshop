@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 290" font-family="Roboto,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F6368"/></marker></defs>
+<rect width="800" height="290" fill="#fff"/>
+<g text-anchor="middle">
+<circle cx="100" cy="70" r="48" fill="#4285F4"/><text x="100" y="76" fill="#fff" font-size="17" font-weight="500">Detect</text>
+<circle cx="300" cy="70" r="48" fill="#EA4335"/><text x="300" y="76" fill="#fff" font-size="17" font-weight="500">Diagnose</text>
+<circle cx="500" cy="70" r="48" fill="#F9AB00"/><text x="500" y="76" fill="#fff" font-size="17" font-weight="500">Remediate</text>
+<circle cx="700" cy="70" r="48" fill="#34A853"/><text x="700" y="76" fill="#fff" font-size="17" font-weight="500">Prevent</text>
+</g>
+<g stroke="#5F6368" stroke-width="2" marker-end="url(#a)"><line x1="150" y1="70" x2="248" y2="70"/><line x1="350" y1="70" x2="448" y2="70"/><line x1="550" y1="70" x2="648" y2="70"/></g>
+<g font-size="12" fill="#3C4043" text-anchor="middle">
+<text x="100" y="146">Alert fires,</text><text x="100" y="162">error ratio rises</text>
+<text x="300" y="146">Logs, audit log,</text><text x="300" y="162">Gemini Cloud Assist</text>
+<text x="500" y="146">Restore the</text><text x="500" y="162">IAM binding</text>
+<text x="700" y="146">Alerts, Terraform,</text><text x="700" y="162">startup check</text></g>
+<path d="M700 185 Q700 240 400 240 Q100 240 100 185" fill="none" stroke="#5F6368" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="400" y="274" text-anchor="middle" font-size="12" fill="#5F6368">every incident makes the next one faster</text>
+</svg>

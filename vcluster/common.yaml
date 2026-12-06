@@ -1,0 +1,26 @@
+# Shared by dev, test and prod. One vCluster = its own API server, its own RBAC, its own namespaces,
+# running as a few pods inside the host cluster. Workload pods are synced to the host and run on its nodes.
+sync:
+  toHost:
+    serviceAccounts:
+      enabled: true      # the host needs the agent's ServiceAccount so Workload Identity can recognise it
+    networkPolicies:
+      enabled: true      # without this, NetworkPolicies made inside the vCluster would not be enforced
+networking:
+  replicateServices:
+    fromHost:            # let pods inside reach two shared services that live on the host
+    - from: monitoring/frontend                       # Managed Prometheus query endpoint (KEDA, Grafana)
+      to: default/frontend
+    - from: agentgateway-system/agentgateway-proxy    # the model gateway (step 15)
+      to: default/agentgateway-proxy
+integrations:
+  metricsServer:         # lets "kubectl top" and the HPA work inside the vCluster
+    enabled: true
+    nodes: true
+    pods: true
+policies:
+  limitRange:
+    enabled: true
+  # Isolation between environments is done by vcluster/isolation.yaml (host NetworkPolicy), not by the built-in
+  # networkPolicy option. The built-in option blocks the GKE metadata server and the host services, which would break
+  # Workload Identity and the Prometheus frontend.

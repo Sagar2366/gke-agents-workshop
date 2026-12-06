@@ -1,0 +1,71 @@
+/* Layout, drawer, step and syntax styles follow Google's codelab-elements (Apache 2.0). */
+html,body{margin:0;height:100%;font-family:'Roboto','Noto',sans-serif;color:#3C4043;-webkit-font-smoothing:antialiased}
+.mi{font-family:'Material Icons';font-style:normal;font-weight:400;font-size:24px;line-height:1;text-transform:none;letter-spacing:normal;white-space:nowrap;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+google-codelab{width:100%;height:100%;display:grid;grid-template:64px 1fr 56px/256px 1fr;grid-template-areas:'title title' 'drawer main' 'metadata main'}
+#main{display:flex;flex-direction:column;grid-area:main;position:relative;background:#F8F9FA;min-height:0}
+#codelab-title{background:#fff;box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);color:#3C4043;display:flex;grid-area:title;align-items:center;justify-content:space-between;height:64px;padding:0 36px 0 16px;z-index:1000;max-width:100vw}
+#codelab-title h1{font-size:20px;font-weight:400;margin:0 8px;flex:1 1 0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;width:0;display:inline-block}
+#codelab-title h1 a{color:#3C4043;text-decoration:none}
+#codelab-title h1 a:hover{color:#212121;text-decoration:underline}
+.time-remaining{flex:none;display:flex;align-items:center;font-size:16px;white-space:nowrap}
+
+#menu{display:none;text-decoration:none;color:#3C4043;width:40px;height:40px;justify-content:center;align-items:center}
+#controls{position:absolute;bottom:32px;left:0;right:0;padding:0 32px;z-index:1001;pointer-events:none}
+#fabs{display:flex;justify-content:space-between;margin:0 auto;max-width:1025px}
+#previous-step,#next-step,#done{border-radius:4px;font-family:'Google Sans',Arial,sans-serif;font-size:14px;font-weight:600;letter-spacing:.6px;line-height:24px;padding:6px 24px;pointer-events:initial;background:#fff;color:#1A73E8;box-shadow:0 2px 2px 0 rgba(0,0,0,.14),0 1px 5px 0 rgba(0,0,0,.12),0 3px 1px -2px rgba(0,0,0,.2);text-decoration:none;transition:transform 300ms ease-in-out}
+#next-step{color:#fff;background:#1A73E8}
+#done{background:#0f9d58;color:#fff}
+#previous-step[disabled]{transform:scale(0,0)}
+.metadata{background:#F8F9FA;color:#777;font-size:14px;grid-area:metadata;padding:16px}
+/* drawer */
+#drawer{width:256px;grid-area:drawer;position:relative;z-index:100;display:flex;flex-direction:column;background:#F8F9FA;overflow:auto}
+#drawer .steps{flex:1 1 auto;overflow-x:visible;display:flex}
+#drawer ol{margin:0;padding:16px 12px;counter-reset:li-count;list-style:none;overflow-x:visible;overflow-y:auto;flex-grow:1}
+#drawer ol li{display:block;counter-increment:li-count}
+#drawer ol li a{text-decoration:none;display:flex;align-items:center;font-size:14px;color:#80868B;padding:3px 10px;min-height:48px;font-weight:400;line-height:20px;box-sizing:content-box;position:relative;transition:all 300ms ease-in-out;border:1px #dadce0 solid;border-radius:5px;margin:6px 0;background:#fff}
+#drawer ol li a .step{display:flex;align-items:center}
+#drawer ol li .step:before{content:counter(li-count);display:inline-block;width:26px;min-width:26px;color:#fff;background:#80868B;border-radius:50%;text-align:center;height:26px;line-height:26px;margin-right:8px;transition:all 300ms ease-in-out}
+#drawer ol li[selected] a{color:#212121;font-weight:600;box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);border-color:#fff}
+#drawer ol li[completed] a{color:#212121}
+#drawer ol li[completed] .step:before{background-color:#1A73E8;color:#fff}
+/* steps */
+#steps{overflow:hidden;flex-direction:column;position:relative;flex-grow:1}
+google-codelab-step{display:none;width:100%;position:absolute;top:0;left:0;right:0;bottom:0;padding-top:32px;overflow-y:auto;overflow-x:hidden;line-height:24px}
+google-codelab-step[selected]{display:block}
+google-codelab-step h2.step-title{font-family:'Google Sans',Arial,sans-serif;font-size:28px;font-weight:400;line-height:1em;margin:0 0 30px}
+google-codelab-step .instructions{box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);background:#fff;max-width:800px;font-size:14px;margin:0 auto 90px;border-radius:4px;line-height:24px}
+.instructions .inner{padding:24px}
+.instructions a,.instructions a:visited{color:#1A73E8}
+.instructions li{margin:.5em 0}
+.instructions h3{font-weight:500;margin:20px 0 0;font-size:20px}
+.instructions h4{font-weight:500;margin:20px 0 0;font-size:16px}
+.instructions strong{font-weight:600}
+.instructions aside{padding:.5em 1em;margin:2em 0;border-left:4px solid;border-radius:4px;color:#212124}
+.instructions aside p{margin:.5em 0}
+.instructions aside.warning{border-color:#EA8600;background:#FEF7E0}
+.instructions aside.special{border-color:#137333;background:#E6F4EA}
+.instructions table{border-spacing:0;margin:12px 0}
+.instructions th{text-align:left;padding:8px;border-bottom:2px solid #CCC}
+.instructions td{vertical-align:top;border-bottom:1px solid #CCC;padding:8px}
+.instructions img{max-width:100%;vertical-align:bottom}
+.image-container{text-align:center;margin:16px 0}
+/* syntax (Google's palette) */
+pre,code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono','DejaVu Sans Mono','Courier New',monospace;font-size:13px;border-radius:4px;overflow-x:auto;overflow-y:visible}
+code{background-color:#E8EAED;padding:.1em .3em;font-size:12.5px}
+pre{display:block;color:#fff;background-color:#28323f;padding:14px 44px 14px 16px;line-height:1.5;margin:0;white-space:pre;tab-size:2}
+pre>code{padding:0;background-color:transparent}
+pre .str,code .str{color:#34A853}pre .kwd,code .kwd{color:#F538A0}pre .com,code .com{color:#BDC1C6}
+pre .typ,code .typ{color:#24C1E0}pre .lit,code .lit{color:#4285F4}pre .pln{color:#F8F9FA}
+pre .tag{color:#24C1E0}pre .atn{color:#EDA912}
+.code{position:relative;margin:12px 0}
+.copy{position:absolute;top:6px;right:6px;border:0;background:transparent;color:#BDC1C6;font:normal 18px 'Material Icons';cursor:pointer;padding:4px;border-radius:4px;opacity:.7}
+.copy:hover{opacity:1;background:rgba(255,255,255,.12)}
+@media(max-width:768px){
+ google-codelab{grid-template:64px 1fr 56px/1fr;grid-template-areas:'title' 'main' 'metadata'}
+ #codelab-title{padding:0 16px}
+ #menu{display:flex}
+ #drawer{grid-area:auto;position:absolute;left:0;top:0;bottom:0;z-index:10000;transform:translate3d(-100%,0,0);transition:transform .3s;pointer-events:none}
+ google-codelab[drawer--open] #drawer{transform:none;pointer-events:all;box-shadow:2px 2px 4px rgba(0,0,0,.15)}
+ google-codelab-step{padding-top:8px}
+ .instructions{margin:0 0 16px!important}
+}

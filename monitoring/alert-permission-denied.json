@@ -1,0 +1,12 @@
+{
+  "displayName": "triage-agent: PermissionDenied in logs",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "PermissionDenied log line",
+    "conditionMatchedLog": {
+      "filter": "resource.type=\"k8s_container\" AND resource.labels.namespace_name=\"vcluster-dev\" AND severity>=ERROR AND jsonPayload.error:\"PermissionDenied\""
+    }
+  }],
+  "alertStrategy": {"notificationRateLimit": {"period": "300s"}},
+  "documentation": {"content": "The agent got a permission error calling the model. Check the IAM binding for the agent principal.", "mimeType": "text/markdown"}
+}

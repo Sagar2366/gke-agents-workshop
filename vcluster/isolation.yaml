@@ -1,0 +1,14 @@
+# Applied on the HOST, once per environment (NS is replaced by vcluster-dev, vcluster-test or vcluster-prod).
+# Ingress is limited to: the same namespace, Argo CD (to reach the vCluster API server) and Google Managed Prometheus (to scrape).
+# Nothing from another environment can connect. Egress is left open because pods need the metadata server, Vertex AI and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: isolate-environment, namespace: NS}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: argocd}}
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gmp-system}}
